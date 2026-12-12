@@ -128,3 +128,38 @@ Per session, in dollars, without then with:
 2. Make system notes worth more than a Grep: name the key functions and what they do (for example "store_transact in server/wftfserver.nvgt handles buy and sell; negative amount means sell"), so a later session can jump straight to the right function and read less.
 3. Keep the scanner, the hook and setup facts, which work. Treat systems as an experiment until a run shows them paying off.
 4. Repeat runs. Per-session differences of 20 percent or more happen just from Claude choosing a different path, so single runs cannot show a 10 percent effect reliably.
+
+## Run 5: 2026-12-12, War from the Future, two repeats, new saving guidance
+
+Raw numbers are in tests/live/results/20261212-115912.md and 20261212-120230.md. Same six tasks as run 4. Changes since run 4: save only what was already learned, never read more to save, and system summaries name key functions.
+
+Dollars per six-session series:
+
+- Without Token Saver: 0.720 and 0.717, mean 0.719.
+- With Token Saver: 0.682 and 0.670, mean 0.676.
+
+About 6 percent cheaper with Token Saver, and in the same direction in both repeats. Across three runs of this series (run 4 included), without averaged 0.706 and with 0.687.
+
+Per session, means of the two repeats, without then with:
+
+1. How vehicles work: 0.141 then 0.155.
+2. How to compile and run: 0.091 then 0.067.
+3. Where store purchases are handled: 0.098 then 0.063. The run 4 problem is fixed: Claude no longer reads extra code to save a system.
+4. Log store purchases: 0.145 then 0.135.
+5. How raids work: 0.144 then 0.144.
+6. Vehicles take 10 percent less damage: 0.100 then 0.112.
+
+System notes are now good. For example: "store_transact in server/wftfserver.nvgt: all buying (positive amount) and selling (negative); vehicles take a separate branch via deliver_vehicle. Server logging is log_entry(logname, text) in server/includes/logs.nvgt."
+
+## What run 5 tells us
+
+1. The saving-guidance change worked: the session that went badly in run 4 is now one of the cheapest.
+2. The gain is small but consistent, about 6 percent on this project.
+3. Code-change tasks (sessions 4 and 6) still search and read even with a good system note, because an edit needs the exact lines. Systems help questions more than edits.
+4. The compile commands were not saved in either repeat this time. The new "only if it took real effort" rule may now be too strict for setup facts, which are the most valuable kind.
+
+## Ideas for next
+
+1. Say explicitly that setup, build and run commands are always worth saving.
+2. Let a system note include the line where each key function starts, and have find show those lines, so an edit can read just that part of the file. Lines drift, so they would need refreshing, for example by having the scanner re-find function names.
+3. Run longer series. Savings accumulate per session, while the cost of learning is paid once.
