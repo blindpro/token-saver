@@ -64,7 +64,18 @@ Run the scanner again, for example after a large change such as switching packag
 - forget: delete facts in bulk. verify_fact with outcome wrong covers the single case.
 - export: write all facts to a markdown file for review or sharing.
 
-## Rough code shape
+## As built (phase 2)
+
+The server is in src/token_saver/server.py. Notes from building it:
+
+- The MCP Python library is now at version 2, where the FastMCP helper was renamed to MCPServer. The idea is the same.
+- rescan is left out until the scanner exists in phase 3, so Claude does not pay for a tool that does nothing.
+- record_fact has a from_user option, for facts the user stated directly, which rank highest.
+- Tools return plain text only (structured output turned off), so answers are not sent twice.
+- All five tool definitions together are about 2,700 characters, roughly 680 tokens per request. The test named test_real_server_over_stdio prints this number, so it can be watched as tools are tuned.
+- Each call opens the database fresh, which is cheap and safe if calls run on different threads.
+
+## Original sketch
 
 Using the FastMCP helper from the official Python SDK, each tool is a plain function:
 

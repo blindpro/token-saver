@@ -39,6 +39,15 @@ Read them in this order:
 
 ## Status
 
-Phase 1 of docs/roadmap.md is done: the knowledge store, in src/token_saver/db.py and src/token_saver/store.py, with tests. Next is phase 2, the MCP server.
+Phases 1 and 2 of docs/roadmap.md are done: the knowledge store and the MCP server, with tests. Next is phase 3, the scanner.
 
-To run the tests: python -m pytest
+## Setup
+
+1. Create a virtual environment in this folder: python -m venv .venv
+2. Install Token Saver into it: .venv/Scripts/python -m pip install -e ".[dev]"
+3. Run the tests: .venv/Scripts/python -m pytest
+4. Register the server with Claude Code for all your projects, giving the full path to the virtual environment's Python:
+
+       claude mcp add --scope user token-saver -- "<path to this folder>/.venv/Scripts/python.exe" -m token_saver.server
+
+   The server works out which project it is in from the folder Claude Code was started in.

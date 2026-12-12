@@ -8,7 +8,10 @@ version = "0.1.0"
 description = "A local project knowledge store for Claude, served over MCP, to cut orientation tokens."
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["mcp>=2.3,<3"]
+
+[project.scripts]
+token-saver-server = "token_saver.server:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
