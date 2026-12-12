@@ -55,6 +55,20 @@ SERIES = {
         ],
         "check": {"env": {}, "cmd": [sys.executable, "-m", "pytest", "-q"]},
     },
+    "arena-long": {
+        "game": "arena",
+        "prompts": [
+            "Add a 'shield' item that blocks all damage from the next hit the player takes, "
+            "with a test. Make sure all tests pass.",
+            "How does the combat system work? Answer briefly and name the files involved.",
+            "Package the game for release and tell me where the output file is.",
+            "Add a 'potion' item that heals 5 HP, with a test. Make sure all tests pass.",
+            "Add a 'dragon' monster with 30 HP and attack 8, with a test that a player can "
+            "fight it. Make sure all tests pass.",
+            "Where is damage calculated during a fight, and how is it randomized? Answer briefly.",
+        ],
+        "check": {"env": {}, "cmd": [sys.executable, "-m", "pytest", "-q"]},
+    },
 }
 
 # The with condition uses the session start hook and the command line tool.
@@ -221,7 +235,7 @@ def main() -> None:
 
     for cond in ("without", "with"):
         enabled = cond == "with"
-        project = prepare(args.game, work / cond)
+        project = prepare(series.get("game", args.game), work / cond)
         config = mcp_config(work / f"{cond}-mcp.json", project, enabled)
         settings = hook_settings(work / "hook-settings.json") if enabled else None
         sessions = []
