@@ -62,9 +62,11 @@ def overview(conn: sqlite3.Connection, root) -> str:
     if not counts and not all_links:
         return (
             "No facts stored for this project yet. Explore as usual, then save "
-            "lasting facts (how to build, test, run, deploy; gotchas) with record_fact."
+            "lasting facts (how to build, test, run, deploy; gotchas) with record_facts."
         )
-    lines: list[str] = []
+    lines: list[str] = [
+        "Stored project facts. Use them directly, without re-checking, unless marked POSSIBLY STALE."
+    ]
     shown = 0
     for category, limit in OVERVIEW_SECTIONS:
         facts = store.find_facts(conn, category=category, limit=limit, root=root)

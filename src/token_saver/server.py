@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Literal
 
 from mcp.server.mcpserver import MCPServer
+from pydantic import BaseModel
 
 from . import db, render, store
 
@@ -26,9 +27,20 @@ Category = Literal[
 EntityKind = Literal["project", "module", "service", "command", "file", "external", "environment"]
 
 INSTRUCTIONS = (
-    "Stores facts about this project from earlier sessions. Call get_overview before "
-    "exploring the project, and record lasting discoveries with record_fact."
+    "Stores facts about this project from earlier sessions. Its overview is normally shown "
+    "at session start; if not, call get_overview before exploring. Use stored facts directly "
+    "unless marked POSSIBLY STALE. Save lasting discoveries with record_facts in one call, "
+    "alongside other tool calls or at the end, not as separate steps."
 )
+
+
+class NewFact(BaseModel):
+    category: Category
+    key: str
+    value: str
+    entity: str = store.PROJECT_ENTITY
+    entity_kind: EntityKind | None = None
+    source_file: str | None = None
 
 
 def project_root() -> Path:
@@ -74,25 +86,23 @@ def get_facts(
         return render.fact_lines(facts) or "No matching facts."
 
 
-def record_fact(
-    category: Category,
-    key: str,
-    value: str,
-    entity: str = store.PROJECT_ENTITY,
-    entity_kind: EntityKind | None = None,
-    source_file: str | None = None,
-    from_user: bool = False,
-) -> str:
-    """Save a lasting fact (one short sentence). Same category+key replaces the old value.
-    source_file: file it came from, for staleness tracking. from_user: the user stated it."""
+def record_facts(facts: list[NewFact], from_user: bool = False) -> str:
+    """Save lasting facts, one short sentence each. Same entity+category+key replaces the
+    old value. source_file: file it came from, for staleness. from_user: user stated it."""
+    results = []
     with _open() as (conn, root):
-        fid, status = store.record_fact(
-            conn, category, key, value,
-            entity=entity, entity_kind=entity_kind,
-            source="user" if from_user else "claude",
-            source_file=source_file, root=root,
-        )
-        return f"{status} #{fid}"
+        for f in facts:
+            try:
+                fid, status = store.record_fact(
+                    conn, f.category, f.key, f.value,
+                    entity=f.entity, entity_kind=f.entity_kind,
+                    source="user" if from_user else "claude",
+                    source_file=f.source_file, root=root,
+                )
+                results.append(f"{status} #{fid}")
+            except ValueError as e:
+                results.append(f"error ({f.key}): {e}")
+    return ", ".join(results) or "nothing to save"
 
 
 def verify_fact(
@@ -110,7 +120,7 @@ def link_entities(from_entity: str, relation: str, to_entity: str, note: str | N
         return store.link_entities(conn, from_entity, relation, to_entity, note)
 
 
-TOOLS = [get_overview, get_facts, record_fact, verify_fact, link_entities]
+TOOLS = [get_overview, get_facts, record_facts, verify_fact, link_entities]
 
 
 def build_server() -> MCPServer:
