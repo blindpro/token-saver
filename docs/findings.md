@@ -29,3 +29,34 @@ Only one fact was recorded: the test command with the DUNGEON_DATA_DIR variable.
 4. Test on bigger projects, where orientation takes many turns: several modules, a build step, Docker, CI, and instructions spread across files. That is where savings should appear.
 5. Log which tools each session called (stream-json output), so we can see the behavior and not just the totals.
 6. Run each series more than once, to separate real differences from noise.
+
+## Run 2: 2026-12-12, arena game, Sonnet
+
+Raw numbers are in tests/live/results/20261212-112618.md. This run used the session start hook, the batch record_facts tool and the trust note. The arena game needs two setup steps (build the assets, copy the config) described in three separate docs files.
+
+Totals across the three sessions:
+
+- Without Token Saver: 448,764 tokens, 15 turns, 0.28 dollars.
+- With Token Saver: 415,641 tokens, 14 turns, 0.25 dollars.
+
+All six sessions completed their tasks with the tests passing. Token Saver was about 13 percent cheaper in dollars overall.
+
+Per session, in dollars, without then with:
+
+1. Session 1, add a shield: 0.103 then 0.111. The with session paid extra to load and call record_facts.
+2. Session 2, package for release: 0.101 then 0.068. The stored setup fact let Claude skip the docs.
+3. Session 3, add a potion: 0.079 then 0.068.
+
+One fact was recorded, a good one: the two setup steps needed before testing.
+
+## What run 2 tells us
+
+1. The pattern we hoped for appeared: the first session pays a little to learn and record, later sessions are cheaper. With more sessions per project, the savings should grow, since the cost is paid once.
+2. Recording cost a ToolSearch turn. Claude Code does not load MCP tool definitions up front; it looks them up when first needed, which takes a turn. Options to investigate: a setting to always load this server's tools, or recording through a small command line tool that Claude calls with Bash in the same turn as its other commands, avoiding the lookup.
+3. One run each is still noisy. The without session 2 also bumped the version number while the with session did not, so the tasks were not done identically.
+
+## Next steps
+
+1. Look into avoiding the ToolSearch turn when recording.
+2. Run longer series (five or more sessions per project) and repeat each series two or three times, when usage allows.
+3. Build the scanner, so that even session 1 starts with the basic facts.
