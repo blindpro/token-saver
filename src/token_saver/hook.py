@@ -33,15 +33,17 @@ def usage(cmd: str) -> str:
     if name == "TS":
         lines.append(f"TS below means: {cmd}")
     lines += [
-        f"  {name} find WORDS   look up a system or fact (e.g. find store purchase)",
+        f"  {name} find WORDS   look up a system or fact (e.g. find store purchase). Systems show the "
+        "current line where each key function starts: read from there instead of searching",
         f'  {name} add CATEGORY KEY "VALUE" [-e ENTITY] [-f FILE]   save a lasting fact. '
         "Categories: build test run deploy dependency convention gotcha location language overview",
         f'  {name} system NAME "SUMMARY" FILE...   save a system. SUMMARY names the key functions '
         "and what each does (e.g. store_transact in server.nvgt: buy and sell, negative amount sells)",
         f'  {name} verify ID confirmed|wrong ["CORRECTION"]',
-        "Before searching the codebase for a feature, try find. Save only what you already "
-        "learned while doing the task, and only if it took real effort to find: setup steps, "
-        "gotchas, where a system lives. Never read or search more just to have something to save.",
+        "Before searching the codebase for a feature, try find. Always save build, run and setup "
+        "commands once you have found them. Otherwise save only what you already learned while "
+        "doing the task and that took real effort to find: gotchas, where a system lives and its "
+        "key functions. Never read or search more just to have something to save.",
     ]
     return "\n".join(lines)
 

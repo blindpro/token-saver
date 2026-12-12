@@ -75,3 +75,30 @@ def test_cli_as_module(tmp_path: Path):
     out = subprocess.run([sys.executable, "-m", "token_saver", "add", "run", "command", "go run ."],
                          env=env, capture_output=True, text=True)
     assert out.returncode == 0 and out.stdout.startswith("saved #")
+
+
+def test_candidate_names():
+    from token_saver import symbols
+    assert symbols.candidate_names("store_transact handles buy; logEntry writes; the main loop") == ["store_transact", "logEntry"]
+
+
+def test_definitions_across_languages(tmp_path: Path):
+    from token_saver import symbols
+    (tmp_path / "server.nvgt").write_text(
+        "// store_transact is called below\n"
+        "void tick() {\n  store_transact(1, \"x\", 2);\n}\n"
+        "bool store_transact(int p, string item, int amount)\n{\n  return true;\n}\n")
+    (tmp_path / "a.py").write_text("x = 1\n\nasync def load_rooms(path):\n    pass\n")
+    (tmp_path / "b.js").write_text("const x = 1;\nexport function startMatch(a) {}\nconst endMatch = (a) => a;\n")
+    defs = symbols.find_definitions(tmp_path, ["server.nvgt", "a.py", "b.js"],
+                                    ["store_transact", "load_rooms", "startMatch", "endMatch", "missing_fn"])
+    assert defs == [("store_transact", "server.nvgt", 5), ("load_rooms", "a.py", 3),
+                    ("startMatch", "b.js", 2), ("endMatch", "b.js", 3)]
+
+
+def test_lookup_shows_current_lines(conn, tmp_path: Path):
+    (tmp_path / "store.nvgt").write_text("int a;\nvoid store_transact(int p)\n{\n}\n")
+    store.set_system(conn, "store", "store_transact does buying and selling.", ["store.nvgt"], tmp_path)
+    assert "store_transact store.nvgt:2" in render.lookup(conn, tmp_path, query="store")
+    (tmp_path / "store.nvgt").write_text("int a;\nint b;\nint c;\nvoid store_transact(int p)\n{\n}\n")
+    assert "store_transact store.nvgt:4" in render.lookup(conn, tmp_path, query="store")
