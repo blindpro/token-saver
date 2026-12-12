@@ -60,3 +60,38 @@ One fact was recorded, a good one: the two setup steps needed before testing.
 1. Look into avoiding the ToolSearch turn when recording.
 2. Run longer series (five or more sessions per project) and repeat each series two or three times, when usage allows.
 3. Build the scanner, so that even session 1 starts with the basic facts.
+
+## Run 3: 2026-12-12, arena game, six sessions, Sonnet
+
+Raw numbers are in tests/live/results/20261212-113629.md. This run used the scanner, the command line tool through Bash (no MCP server), systems, and the session start hook.
+
+Totals across the six sessions:
+
+- Without Token Saver: 702,344 tokens, 25 turns, 0.471 dollars.
+- With Token Saver: 711,170 tokens, 27 turns, 0.475 dollars.
+
+A tie overall. All twelve sessions finished with the tests passing.
+
+Per session, in dollars, without then with:
+
+1. Add a shield: 0.094 then 0.102.
+2. How does combat work: 0.060 then 0.082. The with session read four files and then saved a combat system, which cost extra turns.
+3. Package for release: 0.090 then 0.097. The with session also found and reported a real bug (the released zip cannot find its config) and recorded it, so it did more work.
+4. Add a potion: 0.085 then 0.072.
+5. Add a dragon: 0.087 then 0.074.
+6. Where is damage calculated: 0.055 then 0.047, in 2 turns against 3, using the saved system.
+
+Sessions 1 to 3 (learning): 0.244 without, 0.281 with. Sessions 4 to 6 (using what was learned): 0.227 without, 0.194 with, about 15 percent cheaper.
+
+## What run 3 tells us
+
+1. The shape is consistent across runs: learning costs a little up front, later sessions are about 15 percent cheaper.
+2. Break-even needs either more sessions or a bigger project. On this small game, Claude without Token Saver answers "how does combat work" in 3 turns, so there is little to save. On a real project with hundreds of files, finding a system takes many more turns, and the saving per lookup should be much larger.
+3. Saving costs a turn when there is nothing to batch it with. For a pure question (session 2), the save command could not ride along with other work. Ideas: tell Claude to save only when it had to search hard (several turns), or to put the save in the same Bash call as its last read.
+4. The scanner facts and the setup gotcha were used; nobody re-read the setup docs in sessions 4 to 6.
+
+## Next steps
+
+1. Test on a real, larger project, ideally one of the user's own, with a series of realistic requests.
+2. Tune the guidance on when saving is worth a turn.
+3. Repeat runs to measure the noise, now that there is a reliable pattern to confirm.
