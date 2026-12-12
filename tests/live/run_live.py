@@ -75,6 +75,25 @@ SERIES = {
         ],
         "check": None,
     },
+    "bat": {
+        # Blind Arena Tournament: a real Node.js game with its own CLAUDE.md.
+        "source": r"C:\Users\ATRC\OneDrive\projects\AI generated projects\Blind Arena Tournament",
+        "game": "Blind Arena Tournament",
+        "ignore": ["*.mp3", "*.ogg", "*.wav", "*.png", "*.jpg", "*.pak", "*.exe", "*.dll", "*.zip",
+                   "*.jsonl", "*.log", ".git", ".claude", "node_modules", "original", "film",
+                   "trailer", "voice_test", "logs"],
+        "prompts": [
+            "How does matchmaking work: how do players get put into a match? Name the main "
+            "files and functions briefly.",
+            "How do I run the checks and deploy this game? Answer briefly.",
+            "Where is weapon damage calculated? Name the file and function.",
+            "Make the server log a line whenever a player joins a match, with the player name "
+            "and the match mode. Keep the change small.",
+            "How does the party system work? Answer briefly, naming the files and functions involved.",
+            "Make the party size limit 5 instead of 4. Keep the change small.",
+        ],
+        "check": None,
+    },
     "arena-long": {
         "game": "arena",
         "prompts": [

@@ -59,6 +59,10 @@ Built so far: the knowledge store, the scanner, the session start hook, the toke
        "hooks": {"SessionStart": [{"hooks": [{"type": "command",
          "command": "\"<path to this folder>/.venv/Scripts/python.exe\" -m token_saver.hook"}]}]}
 
+## Installed on this computer
+
+As of 2026-12-12, Token Saver is set up for all projects on this computer: the MCP server is registered with claude mcp add at user scope, and the session start hook is in the settings.json file in the .claude folder of the home folder. Both run this folder's .venv Python, so keep the virtual environment in place. To turn it off, remove the hook from that settings file and run: claude mcp remove --scope user token-saver
+
 ## Command line
 
 The hook tells Claude about these, and you can use them yourself too. Run them from inside a project:

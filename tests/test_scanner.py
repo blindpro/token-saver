@@ -122,3 +122,9 @@ def test_docs_in_odd_places_and_quote_readme(tmp_path: Path):
     assert f["overview.summary"] == "A war game set in the future."
     assert f["location.docs"] == "Developer docs: PORTING.md, agent documentation/bugs.md"
     assert f["language.primary"] == "NVGT (AngelScript)"
+
+
+def test_home_folder_is_never_a_project(monkeypatch, tmp_path: Path):
+    (tmp_path / "package.json").write_text("{}")
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
+    assert not scanner.is_project(tmp_path)

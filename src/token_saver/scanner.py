@@ -56,6 +56,10 @@ class Found:
 
 
 def is_project(root: Path) -> bool:
+    root = Path(root).resolve()
+    # Never the home folder or a drive root, even if a stray package.json sits there.
+    if root == Path.home().resolve() or root == Path(root.anchor):
+        return False
     return any((root / m).exists() for m in PROJECT_MARKERS) or any(root.glob("*.sln")) \
         or any(root.glob("*.csproj")) or any(root.glob("*.uproject"))
 
