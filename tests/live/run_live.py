@@ -32,8 +32,9 @@ if not VENV_PYTHON.exists():
     VENV_PYTHON = REPO / ".venv" / "bin" / "python"
 
 POINTER = (
-    "If the token-saver tools are available, call get_overview before exploring a "
-    "project, and record lasting discoveries with record_fact."
+    "Token Saver facts, when present, are shown at session start: use them directly. "
+    "Save lasting project discoveries with record_facts, batched with other tool calls "
+    "or at the end."
 )
 
 SERIES = {
@@ -45,6 +46,15 @@ SERIES = {
             "Run the test suite and report the result in one line.",
         ],
         "check": {"env": {"DUNGEON_DATA_DIR": "data"}, "cmd": [sys.executable, "-m", "pytest", "-q"]},
+    },
+    "arena": {
+        "prompts": [
+            "Add a 'shield' item that blocks all damage from the next hit the player takes, "
+            "with a test. Make sure all tests pass.",
+            "Package the game for release and tell me where the output file is.",
+            "Add a 'potion' item that heals 5 HP, with a test. Make sure all tests pass.",
+        ],
+        "check": {"env": {}, "cmd": [sys.executable, "-m", "pytest", "-q"]},
     },
 }
 
@@ -66,12 +76,20 @@ def clean_env() -> dict:
 def prepare(game: str, dest: Path) -> Path:
     project = dest / game
     shutil.copytree(HERE / "games" / game, project,
-                    ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", ".token_saver"))
+                    ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", ".token_saver",
+                                                  "local.toml", "_assets.py", "dist"))
     sh(["git", "init", "-q", "-b", "main"], project)
     sh(["git", "add", "-A"], project)
     sh(["git", "-c", "user.name=live-test", "-c", "user.email=live-test@example.invalid",
         "commit", "-q", "-m", "initial"], project)
     return project
+
+
+def hook_settings(path: Path) -> Path:
+    command = f'"{VENV_PYTHON}" -m token_saver.hook'
+    path.write_text(json.dumps({"hooks": {"SessionStart": [
+        {"hooks": [{"type": "command", "command": command}]}]}}, indent=2))
+    return path
 
 
 def mcp_config(path: Path, project: Path, enabled: bool) -> Path:
@@ -86,20 +104,32 @@ def mcp_config(path: Path, project: Path, enabled: bool) -> Path:
     return path
 
 
-def run_session(claude: str, prompt: str, project: Path, config: Path, enabled: bool,
+def run_session(claude: str, prompt: str, project: Path, config: Path, settings: Path | None,
                 model: str, budget: float) -> dict:
+    enabled = settings is not None
     tools = BASE_TOOLS + (["mcp__token-saver"] if enabled else [])
-    cmd = [claude, "-p", prompt, "--output-format", "json", "--model", model,
+    cmd = [claude, "-p", prompt, "--output-format", "stream-json", "--verbose", "--model", model,
            "--mcp-config", str(config), "--strict-mcp-config",
            "--allowedTools", ",".join(tools), "--permission-mode", "acceptEdits",
            "--no-session-persistence", "--max-budget-usd", str(budget)]
     if enabled:
-        cmd += ["--append-system-prompt", POINTER]
+        cmd += ["--append-system-prompt", POINTER, "--settings", str(settings)]
     started = time.time()
     proc = sh(cmd, project, env=clean_env())
-    try:
-        data = json.loads(proc.stdout)
-    except json.JSONDecodeError:
+    data: dict = {}
+    tools_used: list[str] = []
+    for line in proc.stdout.splitlines():
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if event.get("type") == "assistant":
+            for block in event.get("message", {}).get("content", []):
+                if block.get("type") == "tool_use":
+                    tools_used.append(block.get("name", "?"))
+        elif event.get("type") == "result":
+            data = event
+    if not data:
         data = {"is_error": True, "result": (proc.stdout + proc.stderr)[-2000:]}
     usage = data.get("usage") or {}
     return {
@@ -112,6 +142,7 @@ def run_session(claude: str, prompt: str, project: Path, config: Path, enabled: 
         "cache_creation_tokens": usage.get("cache_creation_input_tokens", 0),
         "cache_read_tokens": usage.get("cache_read_input_tokens", 0),
         "output_tokens": usage.get("output_tokens", 0),
+        "tools": tools_used,
         "answer": (data.get("result") or "")[:600],
     }
 
@@ -141,6 +172,12 @@ def write_report(results: dict, out_dir: Path, stamp: str) -> Path:
     (out_dir / f"{stamp}.json").write_text(json.dumps(results, indent=2))
     lines = [f"# Live run {stamp}", "", f"Game: {results['game']}. Model: {results['model']}.", ""]
     for cond in ("without", "with"):
+        ss = results[cond]["sessions"]
+        lines.append(f"Total {cond}: {sum(total(s) for s in ss):,} tokens, "
+                     f"{sum(s['turns'] or 0 for s in ss)} turns, "
+                     f"{round(sum(s['cost_usd'] or 0 for s in ss), 3)} dollars.")
+    lines.append("")
+    for cond in ("without", "with"):
         lines.append(f"## {cond} Token Saver")
         lines.append("")
         for i, s in enumerate(results[cond]["sessions"], 1):
@@ -149,7 +186,8 @@ def write_report(results: dict, out_dir: Path, stamp: str) -> Path:
                 f"({s['cache_read_tokens']:,} cache reads, {s['cache_creation_tokens']:,} cache writes, "
                 f"{s['input_tokens']:,} plain input, {s['output_tokens']:,} output), "
                 f"{s['turns']} turns, {s['cost_usd']} dollars, {s['seconds']} seconds, "
-                f"tests pass afterwards: {s['tests_pass']}."
+                f"tests pass afterwards: {s['tests_pass']}. "
+                f"Tools: {', '.join(s.get('tools', [])) or 'none'}."
             )
         lines.append("")
     if results["with"]["facts"]:
@@ -182,9 +220,10 @@ def main() -> None:
         enabled = cond == "with"
         project = prepare(args.game, work / cond)
         config = mcp_config(work / f"{cond}-mcp.json", project, enabled)
+        settings = hook_settings(work / "hook-settings.json") if enabled else None
         sessions = []
         for prompt in series["prompts"]:
-            s = run_session(claude, prompt, project, config, enabled, args.model, args.budget)
+            s = run_session(claude, prompt, project, config, settings, args.model, args.budget)
             s["tests_pass"] = check(project, series["check"])
             sessions.append(s)
             print(f"{cond}: {total(s):,} tokens, {s['turns']} turns, error={s['is_error']}", flush=True)

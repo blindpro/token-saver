@@ -1,0 +1,3 @@
+# name, kind, amount
+bandage, heal, 3
+sword, attack, 2

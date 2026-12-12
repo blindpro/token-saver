@@ -1,0 +1,6 @@
+[player]
+name = "Hero"
+hp = 20
+
+[game]
+seed = 7

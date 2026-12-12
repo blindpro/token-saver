@@ -1,0 +1,4 @@
+# name, hp, attack
+slime, 6, 2
+goblin, 10, 4
+troll, 18, 6
