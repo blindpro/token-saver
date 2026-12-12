@@ -32,7 +32,7 @@ CATEGORIES = {
 # replaces that value.
 MULTI_VALUED = {"convention", "gotcha"}
 
-ENTITY_KINDS = {"project", "module", "service", "command", "file", "external", "environment"}
+ENTITY_KINDS = {"project", "system", "module", "service", "command", "file", "external", "environment"}
 
 SOURCES = ("user", "claude", "scanner")
 DEFAULT_CONFIDENCE = {"user": 1.0, "claude": 0.7, "scanner": 0.8}
@@ -391,9 +391,79 @@ def is_stale(fact: Fact, root: str | Path) -> bool | None:
 
     None when there is nothing to compare (no source file or no stored hash).
     """
-    if not fact.source_file or not fact.source_hash:
+    if not fact.source_file:
         return None
+    if not fact.source_hash:
+        # Tracked by existence only (for example a system's files, which are
+        # edited all the time): stale once the file is gone.
+        return not (Path(root) / fact.source_file).exists()
     return file_hash(Path(root) / fact.source_file) != fact.source_hash
+
+
+# ---------------------------------------------------------------- systems
+
+
+@dataclass
+class System:
+    name: str
+    summary: str | None
+    files: list[str]
+    missing: list[str]
+    facts: list[Fact]
+
+
+def set_system(
+    conn: sqlite3.Connection,
+    name: str,
+    summary: str | None,
+    files: list[str] | None = None,
+    root: str | Path | None = None,
+    source: str = "claude",
+) -> str:
+    """Record a system (a feature area such as "match" or "inventory"): a short
+    summary of how it works and the files that implement it. Files are added
+    to any already recorded. Returns "saved" or "updated"."""
+    existed = conn.execute("SELECT 1 FROM entities WHERE name = ?", (name.strip(),)).fetchone()
+    get_or_create_entity(conn, name, "system", summary.strip() if summary else None)
+    for file in files or []:
+        rel = _relative(root, file) if root is not None else Path(file).as_posix()
+        # One location fact per file, keyed by the path, tracked by existence only.
+        fid, _ = record_fact(conn, "location", rel, rel, entity=name, source=source)
+        with conn:
+            conn.execute("UPDATE facts SET source_file = ?, source_hash = NULL WHERE id = ?", (rel, fid))
+    return "updated" if existed else "saved"
+
+
+def get_system(conn: sqlite3.Connection, name: str, root: str | Path | None = None) -> System | None:
+    row = conn.execute("SELECT name, summary FROM entities WHERE name = ?", (name.strip(),)).fetchone()
+    if row is None:
+        return None
+    facts = find_facts(conn, entity=row["name"], limit=50, root=root)
+    files = [f.value for f in facts if f.category == "location" and f.key == f.value]
+    missing = [f.value for f in facts if f.category == "location" and f.key == f.value and f.stale]
+    other = [f for f in facts if not (f.category == "location" and f.key == f.value)]
+    return System(row["name"], row["summary"], files, missing, other)
+
+
+def find_entities(conn: sqlite3.Connection, text: str, limit: int = 3) -> list[str]:
+    """Names of non-project entities whose name or summary match the words, best first."""
+    words = [w for w in re.findall(r"\w+", text.lower()) if len(w) > 1]
+    words = [w for w in words if w not in {"the", "system", "how", "does", "work", "works", "and", "of"}] or words
+    if not words:
+        return []
+    rows = conn.execute(
+        "SELECT name, lower(name) AS n, lower(COALESCE(summary, '')) AS s FROM entities WHERE kind != 'project'"
+    ).fetchall()
+    scored = []
+    for r in rows:
+        score = sum(3 if w == r["n"] else 2 if w in r["n"] else 1 if w in r["s"] else 0 for w in words)
+        if score:
+            scored.append((-score, r["name"]))
+    return [name for _, name in sorted(scored)[:limit]]
+
+
+def list_systems(conn: sqlite3.Connection) -> list[str]:
+    return [r["name"] for r in conn.execute("SELECT name FROM entities WHERE kind = 'system' ORDER BY name")]
 
 
 # ---------------------------------------------------------------- links

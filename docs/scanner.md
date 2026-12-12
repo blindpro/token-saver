@@ -44,3 +44,9 @@ Languages overall:
 2. The scanner is fast. It reads only a known list of files, plus one walk of the folder tree for counting extensions, with a cap on the number of files.
 3. Each detector is its own small file with its own tests, so adding a new language is easy and cannot break the others.
 4. When it re-runs, it compares file fingerprints first and only re-reads files that changed.
+
+## As built (phase 3)
+
+The scanner is one file, src/token_saver/scanner.py, with one function per detector: languages, Python, Node, other build systems (Rust, Go, .NET, Maven, Gradle, CMake, Make), game engines (Godot, Unity, Unreal, LÖVE), Docker, CI and deploy targets, and docs. Game frameworks such as pygame, Phaser, three.js and PixiJS are recognized as frameworks.
+
+It runs from the session start hook every time a session starts, which takes well under a second, and on demand with the scan command or the rescan MCP tool. The hook only creates a database in a folder that looks like a project (it has .git or a known project file), so starting Claude in the home folder creates nothing.

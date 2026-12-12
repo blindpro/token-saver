@@ -22,6 +22,7 @@ OVERVIEW_SECTIONS: list[tuple[str, int]] = [
     ("deploy", 3),
     ("gotcha", 5),
     ("convention", 3),
+    ("location", 3),
 ]
 
 
@@ -59,7 +60,7 @@ def fact_lines(facts: list[store.Fact]) -> str:
 def overview(conn: sqlite3.Connection, root) -> str:
     counts = store.count_facts_by_category(conn)
     all_links = store.get_links(conn)
-    if not counts and not all_links:
+    if not counts and not all_links and not store.list_systems(conn):
         return (
             "No facts stored for this project yet. Explore as usual, then save "
             "lasting facts (how to build, test, run, deploy; gotchas) with record_facts."
@@ -68,16 +69,49 @@ def overview(conn: sqlite3.Connection, root) -> str:
         "Stored project facts. Use them directly, without re-checking, unless marked POSSIBLY STALE."
     ]
     shown = 0
+    any_stale = False
     for category, limit in OVERVIEW_SECTIONS:
         facts = store.find_facts(conn, category=category, limit=limit, root=root)
+        if category == "location":  # a system's files are shown when the system is looked up
+            facts = [f for f in facts if f.entity == store.PROJECT_ENTITY]
         lines.extend(fact_line(f) for f in facts)
         shown += len(facts)
+        any_stale = any_stale or any(f.stale for f in facts)
     lines.extend(f"link: {l.from_entity} {l.relation} {l.to_entity}" for l in all_links[:5])
+    systems = store.list_systems(conn)
+    if systems:
+        lines.append(f"systems (look up for files and how they work): {', '.join(systems[:30])}")
 
     total = sum(counts.values())
     if total > shown:
         rest = ", ".join(f"{c} {n}" for c, n in sorted(counts.items()))
-        lines.append(f"{total - shown} more facts; by category: {rest}. Use get_facts.")
-    if any("POSSIBLY STALE" in l for l in lines):
-        lines.append("Stale facts: check the named file, then verify_fact.")
+        lines.append(f"{total - shown} more facts; by category: {rest}. Look them up with find.")
+    if any_stale:
+        lines.append("Stale facts: check the named file, then verify the fact (confirmed or wrong).")
     return "\n".join(lines)
+
+
+def system_block(system: store.System) -> str:
+    lines = [f"system {system.name}: {system.summary or '(no summary)'}"]
+    if system.files:
+        files = [f + (" (MISSING)" if f in system.missing else "") for f in system.files]
+        lines.append("  files: " + ", ".join(files))
+    lines.extend("  " + fact_line(f) for f in system.facts)
+    return "\n".join(lines)
+
+
+def lookup(conn: sqlite3.Connection, root, *, category=None, entity=None, query=None, limit=10) -> str:
+    """Systems matching the words first, then matching facts."""
+    blocks: list[str] = []
+    shown_systems: set[str] = set()
+    names = [entity] if entity else (store.find_entities(conn, query) if query else [])
+    for name in names:
+        system = store.get_system(conn, name, root)
+        if system and (system.summary or system.files or system.facts):
+            blocks.append(system_block(system))
+            shown_systems.add(system.name)
+    facts = store.find_facts(conn, category=category, entity=entity, query=query, limit=limit, root=root)
+    facts = [f for f in facts if f.entity not in shown_systems]
+    if facts:
+        blocks.append(fact_lines(facts))
+    return "\n".join(blocks) or "No matching facts."

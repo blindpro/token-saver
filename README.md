@@ -37,10 +37,11 @@ Read them in this order:
 8. docs/roadmap.md: the build plan, phase by phase.
 9. docs/decisions.md: choices made and why, including alternatives that were considered.
 10. docs/findings.md: results of live tests and what they changed.
+11. docs/systems.md: how feature areas are stored and looked up.
 
 ## Status
 
-Phases 1 and 2 of docs/roadmap.md are done: the knowledge store and the MCP server, with tests. Next is phase 3, the scanner.
+Built so far: the knowledge store, the scanner, the session start hook, the token-saver command line tool, systems (feature areas with their files and a summary), and the MCP server. Live tests are in tests/live, with results in docs/findings.md.
 
 ## Setup
 
@@ -52,3 +53,19 @@ Phases 1 and 2 of docs/roadmap.md are done: the knowledge store and the MCP serv
        claude mcp add --scope user token-saver -- "<path to this folder>/.venv/Scripts/python.exe" -m token_saver.server
 
    The server works out which project it is in from the folder Claude Code was started in.
+
+5. Add the session start hook to your Claude Code settings (the settings.json file in the .claude folder of your home folder), again with the full path to the virtual environment's Python:
+
+       "hooks": {"SessionStart": [{"hooks": [{"type": "command",
+         "command": "\"<path to this folder>/.venv/Scripts/python.exe\" -m token_saver.hook"}]}]}
+
+## Command line
+
+The hook tells Claude about these, and you can use them yourself too. Run them from inside a project:
+
+- token-saver overview
+- token-saver find WORDS
+- token-saver add CATEGORY KEY "VALUE"
+- token-saver system NAME "SUMMARY" FILES
+- token-saver verify ID confirmed or wrong
+- token-saver scan

@@ -1,5 +1,7 @@
 # Roadmap
 
+Status: phases 0 to 4 are done. Phase 5 is in progress: live tests have run twice (see findings.md). Systems were added beyond the original plan (see systems.md).
+
 Each phase ends with something that works and can be tried.
 
 ## Phase 0: setup

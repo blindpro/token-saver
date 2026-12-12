@@ -1,33 +1,64 @@
 """Claude Code SessionStart hook: put the project overview into context.
 
 Whatever this prints is added to Claude's context at the start of a
-session, so the overview arrives without spending a tool call (a turn).
+session, so the overview arrives without spending a turn. It also runs the
+scanner first, which costs no tokens.
 
 Configure in Claude Code settings:
     "hooks": {"SessionStart": [{"hooks": [{"type": "command",
-        "command": "<venv python> -m token_saver.hook"}]}]}
+        "command": "<python> -m token_saver.hook"}]}]}
 """
 
 from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 
-from . import db, render
+from . import db, render, scanner
 
 
-def overview_for(cwd: str | Path) -> str:
+def cli_command() -> str:
+    """How Claude should invoke the command line tool from its shell."""
+    if shutil.which("token-saver"):
+        return "token-saver"
+    return f'"{Path(sys.executable).as_posix()}" -m token_saver'
+
+
+def usage(cmd: str) -> str:
+    name = "token-saver" if cmd == "token-saver" else "TS"
+    lines = ["Token Saver commands. Run them with Bash, batched with other commands."]
+    if name == "TS":
+        lines.append(f"TS below means: {cmd}")
+    lines += [
+        f"  {name} find WORDS   look up a system or fact (e.g. find match system)",
+        f'  {name} add CATEGORY KEY "VALUE" [-e ENTITY] [-f FILE]   save a lasting fact. '
+        "Categories: build test run deploy dependency convention gotcha location language overview",
+        f'  {name} system NAME "how it works, in one or two sentences" FILE...   save a system and its files',
+        f'  {name} verify ID confirmed|wrong ["CORRECTION"]',
+        "Before searching the codebase for a feature, try find. After learning something lasting "
+        "(setup steps, where a system lives and how it works), save it.",
+    ]
+    return "\n".join(lines)
+
+
+def session_context(cwd: str | Path) -> str:
     root = Path(os.environ["TOKEN_SAVER_ROOT"]) if os.environ.get("TOKEN_SAVER_ROOT") else db.find_project_root(cwd)
-    if not db.db_path_for(root).exists():
-        # Do not create a database just by starting a session.
-        return "Token Saver: no facts stored for this project yet. Save lasting discoveries with record_facts."
+    cmd = cli_command()
+    if not db.db_path_for(root).exists() and not scanner.is_project(root):
+        return ""  # Not a project folder: stay silent, create nothing.
     conn = db.open_project_db(root)
     try:
-        return "Token Saver. " + render.overview(conn, root)
+        scanner.scan(conn, root)
+        return "Token Saver. " + render.overview(conn, root) + "\n" + usage(cmd)
     finally:
         conn.close()
+
+
+# Kept for the tests and for anyone calling the old name.
+overview_for = session_context
 
 
 def main() -> None:
@@ -36,7 +67,9 @@ def main() -> None:
     except json.JSONDecodeError:
         data = {}
     try:
-        print(overview_for(data.get("cwd") or os.getcwd()))
+        text = session_context(data.get("cwd") or os.getcwd())
+        if text:
+            print(text)
     except Exception as e:  # A broken hook must never block a session.
         print(f"Token Saver hook error: {e}", file=sys.stderr)
 

@@ -50,7 +50,7 @@ def test_stale_marker_and_verify(project):
     fid = int(rec("build", "command", "npm run build", source_file="package.json").split("#")[1])
     (project / "package.json").write_text('{"scripts": {"build": "tsc && vite build"}}')
     assert "POSSIBLY STALE" in server.get_facts(category="build")
-    assert "verify_fact" in server.get_overview()
+    assert "Stale facts" in server.get_overview()
 
     line = server.verify_fact(fid, "confirmed")
     assert "POSSIBLY STALE" not in line and "verified today" in line
@@ -85,7 +85,8 @@ def test_real_server_over_stdio(project):
         async with Client(params) as client:
             tools = await client.list_tools()
             names = {t.name for t in tools.tools}
-            assert names == {"get_overview", "get_facts", "record_facts", "verify_fact", "link_entities"}
+            assert names == {"get_overview", "get_facts", "record_facts", "record_system",
+                             "verify_fact", "link_entities", "rescan"}
             await client.call_tool("record_facts", {"facts": [
                 {"category": "build", "key": "command", "value": "cargo build"},
                 {"category": "gotcha", "key": "env", "value": "Needs RUST_LOG set.", "source_file": "Cargo.toml"},
@@ -111,16 +112,32 @@ def test_batch_reports_each_and_survives_bad_items(project):
     assert parts[2].startswith("updated #")
 
 
-def test_hook_without_database_does_not_create_one(project):
+def test_hook_stays_silent_outside_a_project(project):
     from token_saver import hook
-    assert "no facts stored" in hook.overview_for(project)
+    assert hook.session_context(project) == ""
     assert not (project / ".token_saver").exists()
+
+
+def test_hook_scans_a_new_project(project):
+    from token_saver import hook
+    (project / "package.json").write_text('{"scripts": {"test": "vitest"}, "devDependencies": {"vitest": "1"}}')
+    text = hook.session_context(project)
+    assert "npm test (vitest)" in text and "find WORDS" in text
+
+
+def test_system_via_mcp_and_lookup(project):
+    (project / "src").mkdir()
+    (project / "src" / "match.js").write_text("// match")
+    assert server.record_system("match", "Pairs players by rating; queue in match.js.", ["src/match.js"]) == "saved system match"
+    out = server.get_facts(query="how does the match system work")
+    assert out.startswith("system match: Pairs players") and "src/match.js" in out
 
 
 def test_hook_prints_overview(project, monkeypatch, capsys):
     import io, json
     from token_saver import hook
     rec("test", "command", "pytest -q")
+    (project / ".git").mkdir()
     monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps({"cwd": str(project), "source": "startup"})))
     hook.main()
     out = capsys.readouterr().out

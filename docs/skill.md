@@ -76,3 +76,13 @@ Rules:
 - Does it record too much, filling the database with noise? If so, tighten the "recording" rules.
 - Does it record too little? If so, add examples.
 - Does the skill description trigger in the right situations?
+
+## Update after live tests: commands instead of tools
+
+Live run 2 showed that the first MCP tool call in a session costs an extra turn, because Claude Code looks tool definitions up before using them. So the main path is now:
+
+1. The session start hook runs the scanner and prints the overview, plus a short list of commands.
+2. Claude runs the token-saver command line tool through Bash (find, add, system, verify), batched with its other commands. Bash is always loaded, so there is no lookup turn.
+3. The MCP server stays available as an alternative, for clients without hooks.
+
+The skill and the CLAUDE.md pointer should therefore name the commands, not the MCP tools.

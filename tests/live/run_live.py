@@ -32,9 +32,8 @@ if not VENV_PYTHON.exists():
     VENV_PYTHON = REPO / ".venv" / "bin" / "python"
 
 POINTER = (
-    "Token Saver facts, when present, are shown at session start: use them directly. "
-    "Save lasting project discoveries with record_facts, batched with other tool calls "
-    "or at the end."
+    "If Token Saver context appears at session start, use its facts directly, look things "
+    "up with its find command before searching, and save lasting discoveries with its commands."
 )
 
 SERIES = {
@@ -57,6 +56,10 @@ SERIES = {
         "check": {"env": {}, "cmd": [sys.executable, "-m", "pytest", "-q"]},
     },
 }
+
+# The with condition uses the session start hook and the command line tool.
+# Set True to also load the MCP server.
+WITH_MCP = False
 
 BASE_TOOLS = ["Bash", "Read", "Edit", "Write", "Glob", "Grep"]
 
@@ -94,7 +97,7 @@ def hook_settings(path: Path) -> Path:
 
 def mcp_config(path: Path, project: Path, enabled: bool) -> Path:
     servers = {}
-    if enabled:
+    if enabled and WITH_MCP:
         servers["token-saver"] = {
             "command": str(VENV_PYTHON),
             "args": ["-m", "token_saver.server"],

@@ -13,6 +13,7 @@ dependencies = ["mcp>=2.3,<3"]
 [project.scripts]
 token-saver-server = "token_saver.server:main"
 token-saver-hook = "token_saver.hook:main"
+token-saver = "token_saver.cli:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]

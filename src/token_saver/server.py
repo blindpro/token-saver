@@ -18,13 +18,13 @@ from typing import Literal
 from mcp.server.mcpserver import MCPServer
 from pydantic import BaseModel
 
-from . import db, render, store
+from . import cli, db, render, scanner, store
 
 Category = Literal[
     "overview", "language", "build", "test", "run",
     "deploy", "dependency", "convention", "gotcha", "location",
 ]
-EntityKind = Literal["project", "module", "service", "command", "file", "external", "environment"]
+EntityKind = Literal["project", "system", "module", "service", "command", "file", "external", "environment"]
 
 INSTRUCTIONS = (
     "Stores facts about this project from earlier sessions. Its overview is normally shown "
@@ -43,11 +43,7 @@ class NewFact(BaseModel):
     source_file: str | None = None
 
 
-def project_root() -> Path:
-    override = os.environ.get("TOKEN_SAVER_ROOT")
-    if override:
-        return Path(override).resolve()
-    return db.find_project_root(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+project_root = cli.project_root
 
 
 @contextmanager
@@ -78,12 +74,10 @@ def get_facts(
     query: str | None = None,
     limit: int = 10,
 ) -> str:
-    """Find stored facts by category, entity name, and/or search words. Best first."""
+    """Look up systems (files + how they work) and facts by category, entity, and/or words."""
     with _open() as (conn, root):
-        facts = store.find_facts(
-            conn, category=category, entity=entity, query=query, limit=min(limit, 50), root=root
-        )
-        return render.fact_lines(facts) or "No matching facts."
+        return render.lookup(conn, root, category=category, entity=entity, query=query,
+                             limit=min(limit, 50))
 
 
 def record_facts(facts: list[NewFact], from_user: bool = False) -> str:
@@ -120,7 +114,21 @@ def link_entities(from_entity: str, relation: str, to_entity: str, note: str | N
         return store.link_entities(conn, from_entity, relation, to_entity, note)
 
 
-TOOLS = [get_overview, get_facts, record_facts, verify_fact, link_entities]
+def record_system(name: str, summary: str, files: list[str] | None = None) -> str:
+    """Save a system (feature area, e.g. match, inventory): one or two sentences on how it
+    works and the files that implement it, so later sessions need not search for it."""
+    with _open() as (conn, root):
+        return store.set_system(conn, name, summary, files, root) + f" system {name}"
+
+
+def rescan() -> str:
+    """Re-detect basic facts (language, build, test, deploy) from project files."""
+    with _open() as (conn, root):
+        counts = scanner.scan(conn, root)
+        return ", ".join(f"{n} {k}" for k, n in counts.items())
+
+
+TOOLS = [get_overview, get_facts, record_facts, record_system, verify_fact, link_entities, rescan]
 
 
 def build_server() -> MCPServer:
