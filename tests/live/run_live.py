@@ -1,0 +1,198 @@
+"""Live token test: the same series of sessions with and without Token Saver.
+
+Each condition gets its own fresh copy of an example game. Every prompt runs
+as a separate, non-interactive Claude Code session (claude -p), one after
+another, so later sessions can benefit from what earlier ones recorded.
+Only the MCP config (and the one-line pointer that the personal CLAUDE.md
+would normally hold) differs between the two conditions.
+
+Usage:
+    python tests/live/run_live.py --game dungeon --model sonnet --workdir <scratch folder>
+
+Results are written to tests/live/results/ as JSON and markdown.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import sqlite3
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+VENV_PYTHON = REPO / ".venv" / "Scripts" / "python.exe"
+if not VENV_PYTHON.exists():
+    VENV_PYTHON = REPO / ".venv" / "bin" / "python"
+
+POINTER = (
+    "If the token-saver tools are available, call get_overview before exploring a "
+    "project, and record lasting discoveries with record_fact."
+)
+
+SERIES = {
+    "dungeon": {
+        "prompts": [
+            "How do I run this game and its tests? Reply in two or three short lines.",
+            "Add a 'rest' command that restores 3 HP, up to a maximum of 10, with a test. "
+            "Make sure all tests pass.",
+            "Run the test suite and report the result in one line.",
+        ],
+        "check": {"env": {"DUNGEON_DATA_DIR": "data"}, "cmd": [sys.executable, "-m", "pytest", "-q"]},
+    },
+}
+
+BASE_TOOLS = ["Bash", "Read", "Edit", "Write", "Glob", "Grep"]
+
+
+def sh(cmd: list[str], cwd: Path, env: dict | None = None, timeout: int = 900) -> subprocess.CompletedProcess:
+    return subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", timeout=timeout)
+
+
+def clean_env() -> dict:
+    env = dict(os.environ)
+    for name in ("TOKEN_SAVER_ROOT", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "DUNGEON_DATA_DIR"):
+        env.pop(name, None)
+    return env
+
+
+def prepare(game: str, dest: Path) -> Path:
+    project = dest / game
+    shutil.copytree(HERE / "games" / game, project,
+                    ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", ".token_saver"))
+    sh(["git", "init", "-q", "-b", "main"], project)
+    sh(["git", "add", "-A"], project)
+    sh(["git", "-c", "user.name=live-test", "-c", "user.email=live-test@example.invalid",
+        "commit", "-q", "-m", "initial"], project)
+    return project
+
+
+def mcp_config(path: Path, project: Path, enabled: bool) -> Path:
+    servers = {}
+    if enabled:
+        servers["token-saver"] = {
+            "command": str(VENV_PYTHON),
+            "args": ["-m", "token_saver.server"],
+            "env": {"TOKEN_SAVER_ROOT": str(project)},
+        }
+    path.write_text(json.dumps({"mcpServers": servers}, indent=2))
+    return path
+
+
+def run_session(claude: str, prompt: str, project: Path, config: Path, enabled: bool,
+                model: str, budget: float) -> dict:
+    tools = BASE_TOOLS + (["mcp__token-saver"] if enabled else [])
+    cmd = [claude, "-p", prompt, "--output-format", "json", "--model", model,
+           "--mcp-config", str(config), "--strict-mcp-config",
+           "--allowedTools", ",".join(tools), "--permission-mode", "acceptEdits",
+           "--no-session-persistence", "--max-budget-usd", str(budget)]
+    if enabled:
+        cmd += ["--append-system-prompt", POINTER]
+    started = time.time()
+    proc = sh(cmd, project, env=clean_env())
+    try:
+        data = json.loads(proc.stdout)
+    except json.JSONDecodeError:
+        data = {"is_error": True, "result": (proc.stdout + proc.stderr)[-2000:]}
+    usage = data.get("usage") or {}
+    return {
+        "prompt": prompt,
+        "seconds": round(time.time() - started, 1),
+        "is_error": data.get("is_error"),
+        "turns": data.get("num_turns"),
+        "cost_usd": data.get("total_cost_usd"),
+        "input_tokens": usage.get("input_tokens", 0),
+        "cache_creation_tokens": usage.get("cache_creation_input_tokens", 0),
+        "cache_read_tokens": usage.get("cache_read_input_tokens", 0),
+        "output_tokens": usage.get("output_tokens", 0),
+        "answer": (data.get("result") or "")[:600],
+    }
+
+
+def check(project: Path, spec: dict) -> bool:
+    env = {**clean_env(), **spec["env"]}
+    return sh(spec["cmd"], project, env=env, timeout=300).returncode == 0
+
+
+def dump_facts(project: Path) -> list[str]:
+    db = project / ".token_saver" / "knowledge.db"
+    if not db.exists():
+        return []
+    conn = sqlite3.connect(db)
+    rows = conn.execute(
+        "SELECT f.category, f.key, f.value, f.source FROM facts f ORDER BY f.id").fetchall()
+    conn.close()
+    return [f"{c}.{k}: {v} ({s})" for c, k, v, s in rows]
+
+
+def total(s: dict) -> int:
+    return s["input_tokens"] + s["cache_creation_tokens"] + s["cache_read_tokens"] + s["output_tokens"]
+
+
+def write_report(results: dict, out_dir: Path, stamp: str) -> Path:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / f"{stamp}.json").write_text(json.dumps(results, indent=2))
+    lines = [f"# Live run {stamp}", "", f"Game: {results['game']}. Model: {results['model']}.", ""]
+    for cond in ("without", "with"):
+        lines.append(f"## {cond} Token Saver")
+        lines.append("")
+        for i, s in enumerate(results[cond]["sessions"], 1):
+            lines.append(
+                f"{i}. Session {i}: {total(s):,} tokens in total "
+                f"({s['cache_read_tokens']:,} cache reads, {s['cache_creation_tokens']:,} cache writes, "
+                f"{s['input_tokens']:,} plain input, {s['output_tokens']:,} output), "
+                f"{s['turns']} turns, {s['cost_usd']} dollars, {s['seconds']} seconds, "
+                f"tests pass afterwards: {s['tests_pass']}."
+            )
+        lines.append("")
+    if results["with"]["facts"]:
+        lines.append("## Facts recorded by the with run")
+        lines.append("")
+        lines.extend(f"- {f}" for f in results["with"]["facts"])
+        lines.append("")
+    report = out_dir / f"{stamp}.md"
+    report.write_text("\n".join(lines))
+    return report
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--game", default="dungeon", choices=sorted(SERIES))
+    ap.add_argument("--model", default="sonnet")
+    ap.add_argument("--workdir", required=True, help="Scratch folder for the project copies.")
+    ap.add_argument("--budget", type=float, default=1.0, help="Dollar cap per session.")
+    args = ap.parse_args()
+
+    claude = shutil.which("claude")
+    if not claude:
+        sys.exit("claude command not found")
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    work = Path(args.workdir) / f"live-{stamp}"
+    series = SERIES[args.game]
+    results = {"game": args.game, "model": args.model}
+
+    for cond in ("without", "with"):
+        enabled = cond == "with"
+        project = prepare(args.game, work / cond)
+        config = mcp_config(work / f"{cond}-mcp.json", project, enabled)
+        sessions = []
+        for prompt in series["prompts"]:
+            s = run_session(claude, prompt, project, config, enabled, args.model, args.budget)
+            s["tests_pass"] = check(project, series["check"])
+            sessions.append(s)
+            print(f"{cond}: {total(s):,} tokens, {s['turns']} turns, error={s['is_error']}", flush=True)
+        results[cond] = {"project": str(project), "sessions": sessions, "facts": dump_facts(project)}
+
+    report = write_report(results, HERE / "results", stamp)
+    print(f"report: {report}")
+
+
+if __name__ == "__main__":
+    main()

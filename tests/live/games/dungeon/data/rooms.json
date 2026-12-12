@@ -1,0 +1,5 @@
+{
+  "start": {"text": "A damp cellar. Exits: north.", "exits": {"north": "hall"}},
+  "hall": {"text": "A long hall. Exits: south, east.", "exits": {"south": "start", "east": "vault"}, "monster": "rat"},
+  "vault": {"text": "The vault. You win!", "exits": {"west": "hall"}, "goal": true}
+}

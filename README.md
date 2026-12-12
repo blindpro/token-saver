@@ -36,6 +36,7 @@ Read them in this order:
 7. docs/staleness.md: how we keep facts from going out of date.
 8. docs/roadmap.md: the build plan, phase by phase.
 9. docs/decisions.md: choices made and why, including alternatives that were considered.
+10. docs/findings.md: results of live tests and what they changed.
 
 ## Status
 
