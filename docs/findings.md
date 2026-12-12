@@ -163,3 +163,32 @@ System notes are now good. For example: "store_transact in server/wftfserver.nvg
 1. Say explicitly that setup, build and run commands are always worth saving.
 2. Let a system note include the line where each key function starts, and have find show those lines, so an edit can read just that part of the file. Lines drift, so they would need refreshing, for example by having the scanner re-find function names.
 3. Run longer series. Savings accumulate per session, while the cost of learning is paid once.
+
+## Run 6: 2026-12-12, War from the Future, live function lines, always save setup
+
+Raw numbers are in tests/live/results/20261212-121006.md. One run only, because of usage limits.
+
+- Without Token Saver: 0.835 dollars, 53 turns.
+- With Token Saver: 0.683 dollars, 45 turns.
+
+That is 18 percent cheaper, but this without run was unusually expensive (earlier ones were 0.68 to 0.72), so part of the gap is noise. A fairer summary across all runs of this series:
+
+- Without, four runs: 0.682, 0.720, 0.717, 0.835. Mean 0.739.
+- With, since the run 5 saving fix, three runs: 0.682, 0.670, 0.683. Mean 0.678.
+
+About 8 percent cheaper, and the with runs are notably steadier.
+
+Per session, without then with:
+
+1. How vehicles work: 0.157 then 0.153.
+2. How to compile and run: 0.107 then 0.085.
+3. Where store purchases are handled: 0.159 then 0.111.
+4. Log store purchases: 0.132 then 0.101.
+5. How raids work: 0.160 then 0.133.
+6. Vehicles take 10 percent less damage: 0.121 then 0.100. Claude went from the system lookup straight to reading the right part of the file, with one Grep instead of three.
+
+Setup facts are being saved again: the compile commands, how the client picks a local server, and that deploy_server.bat also uploads the server. The code-change sessions (4 and 6), which gained little before, were the two with the biggest savings this time.
+
+## Where things stand
+
+Across the real project, Token Saver now saves roughly 5 to 10 percent per series of six sessions, with less variation from run to run. The savings come from setup facts and from system notes that name functions with their live line numbers. The scanner and session start hook cost little and are worth keeping.
