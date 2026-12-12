@@ -35,4 +35,13 @@ Without measurement we will not know if this works, so this is part of the plan,
 4. Record total input and output tokens for each run. Claude Code shows usage with the /cost command, and session logs can be read afterwards.
 5. Also record whether the task succeeded, so we notice if savings come with wrong answers.
 
+### Running it live
+
+The plan is to run these as real sessions, driven automatically, using small example game projects (for example a Python game with pygame and a browser game in JavaScript), since they have build, run and test steps worth discovering.
+
+1. Each session is started with Claude Code in non-interactive mode: claude -p with the prompt, and the option --output-format json. That output includes the token usage and cost of the session, so nothing has to be read off the screen.
+2. Each game project gets a series of separate sessions, one after another, so later sessions can benefit from what earlier ones recorded. For example: session 1 "how do I run this game?", session 2 "add a pause key", session 3 "run the tests and fix any failure".
+3. The same series runs twice on identical copies of the project: once with Token Saver registered and once without. The MCP server is turned on or off per run with the --mcp-config option, so the two runs differ only in that.
+4. A small script under a tests/live folder drives the runs and writes a summary: tokens per session, total per series, and whether each task succeeded.
+
 Success for version 1: a clear reduction in tokens on the orientation-heavy prompts, with no drop in success rate. We should also check the overhead in sessions where Token Saver is not used at all, since the tool definitions cost something on every request.

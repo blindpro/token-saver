@@ -11,6 +11,10 @@ CLAUDE.md is a file Claude Code loads automatically at the start of every sessio
 
 Token Saver's angle: load only what is asked for, track staleness, fill the basics automatically, and make small updates cheap. The two can work together: a one-line CLAUDE.md mention pointing to Token Saver, and an import from CLAUDE.md into the database.
 
+## A pointer in the personal CLAUDE.md (decided)
+
+A skill only loads when Claude judges it relevant, and at the start of a session Claude often starts listing files first. So one line in the user's personal CLAUDE.md (in the .claude folder of the home folder) tells Claude to call get_overview first. It applies to every project, including new ones. Only that pointer goes there, never facts, and project CLAUDE.md files are left alone unless the user agrees. Details in skill.md.
+
 ## Why not Claude Code's built-in memory?
 
 Claude Code has its own memory files. Like CLAUDE.md, they are text loaded into context and have no notion of staleness or structured lookup. Same reasoning as above.
@@ -23,13 +27,13 @@ Other people have built MCP memory and knowledge graph servers, including a refe
 
 Covered in data-model.md: no server, built into Python, one file, plenty fast for this size, and graph-shaped data fits in an entities table plus a links table.
 
-## Python over TypeScript
+## Python over TypeScript (decided)
 
 Both have official MCP SDKs. Python was chosen for the built-in sqlite3 module and good TOML parsing in the standard library (tomllib), which the scanner needs for pyproject.toml and Cargo.toml. TypeScript would be equally valid.
 
-## One database per project
+## One database per project, not committed (decided)
 
-Simpler to understand, move with the project, and delete. A global database is a possible later option.
+Simpler to understand, move with the project, and delete. A global database is a possible later option. The database is never committed to git: it is personal working memory and may hold machine-specific details. The .token_saver folder is ignored by git, and an exported markdown file is the way to share knowledge if that is ever wanted.
 
 ## Plain text answers over JSON
 
@@ -37,6 +41,5 @@ JSON spends tokens on quotes, braces and repeated key names. Short text lines ca
 
 ## Open questions
 
-1. Should the database be committed to git so a team shares it? Version 1 says no. An exported markdown file might be the better thing to share.
-2. Should the session start summary be on by default? It saves a tool call but costs tokens even when the session does not need it. Decide after measuring.
-3. How much should Claude be encouraged to record? Too little and the database is useless; too much and it becomes noise. Tune with real use.
+1. Should the session start summary be on by default? It saves a tool call but costs tokens even when the session does not need it. Decide after measuring.
+2. How much should Claude be encouraged to record? Too little and the database is useless; too much and it becomes noise. Tune with real use.

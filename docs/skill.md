@@ -8,9 +8,21 @@ There are three places such guidance can live, and they cost different amounts:
 
 1. MCP server instructions: the server can send a short instruction text when it connects. Always loaded, so keep it to two or three sentences.
 2. A skill: only a one-line description is always loaded. The full text is read only when relevant, so it can be longer and more detailed. This is the main home for the guidance.
-3. A line in the project's CLAUDE.md: always loaded, but per project. Useful as a nudge, not required.
+3. A line in a CLAUDE.md file: always loaded, so it is the most reliable nudge at the very start of a session, before Claude has decided whether the skill is relevant.
 
-Plan: a two-sentence server instruction, plus the skill below.
+Plan: a two-sentence server instruction, the skill below, and one pointer line in the user's personal CLAUDE.md.
+
+## The CLAUDE.md pointer
+
+Claude Code reads a personal CLAUDE.md from the .claude folder in the user's home folder in every project. One line there covers every project, new ones included, so nothing has to be edited per project. The line, added once during setup:
+
+    If the token-saver tools are available, call get_overview before exploring a project, and record lasting discoveries with record_fact.
+
+Rules:
+
+1. Only the pointer goes in CLAUDE.md, never the facts themselves. CLAUDE.md is loaded whole on every request and has no staleness tracking, so copying facts into it would undo the point of this project.
+2. The skill does not edit a project's own CLAUDE.md on its own. That file is often committed and shared, and teammates without Token Saver would get instructions for tools they do not have. If the user wants a project-level line anyway, the skill offers it and asks first.
+3. Setup (by hand for now, later a token-saver setup command or the plugin installer) adds the personal line once, and does nothing if it is already there.
 
 ## Draft SKILL.md
 
@@ -50,6 +62,9 @@ Plan: a two-sentence server instruction, plus the skill below.
     to main via deploy.yml", "use pnpm, not npm".
     Not useful: what you changed today, a specific bug you fixed, anything
     already in CLAUDE.md, the content of individual functions.
+
+    Never copy facts into CLAUDE.md. Do not edit a project's CLAUDE.md
+    unless the user agrees.
 
     Keep each value to one short sentence. Pass source_file when the fact
     came from a file. After a stored command works, call verify_fact with

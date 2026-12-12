@@ -43,8 +43,9 @@ Done when: opening a fresh project gives a useful get_overview without Claude re
 ## Phase 5: the skill and measurement
 
 1. Write skill/SKILL.md from the draft in skill.md, plus the short server instructions.
-2. Run the measurement plan in goals.md on a few real projects.
-3. Adjust tool descriptions, answer formats and the skill based on the results.
+2. Add the one-line pointer to the personal CLAUDE.md, by hand at first, then with a token-saver setup command that adds it only if missing.
+3. Run the live measurement plan in goals.md: small example game projects, several separate sessions each, with and without Token Saver.
+4. Adjust tool descriptions, answer formats and the skill based on the results.
 
 ## Phase 6: optional extras
 
