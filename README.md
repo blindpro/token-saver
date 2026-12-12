@@ -39,4 +39,6 @@ Read them in this order:
 
 ## Status
 
-Planning. No code yet.
+Phase 1 of docs/roadmap.md is done: the knowledge store, in src/token_saver/db.py and src/token_saver/store.py, with tests. Next is phase 2, the MCP server.
+
+To run the tests: python -m pytest

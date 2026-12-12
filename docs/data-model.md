@@ -33,7 +33,7 @@ One row per thing.
 - summary: one or two sentences describing it.
 - created_at and updated_at: timestamps.
 
-The pair of kind and name is unique, so there is only one "module src/billing".
+Names are unique on their own, so Claude can refer to an entity just by its name, such as "api", without also having to remember its kind. The project itself is always the entity named "project".
 
 ### facts
 
@@ -51,7 +51,7 @@ One row per statement. This is the most important table.
 - verified_at: when the fact was last confirmed to be true, for example after a build command actually succeeded.
 - created_at and updated_at.
 
-Category plus key plus entity is unique for most categories, so recording "build command" again updates the existing fact instead of creating a duplicate. Gotchas and conventions are allowed to have many rows.
+For most categories, each source keeps one value per entity and key. Recording "build command" again from the same source updates that fact instead of creating a duplicate. The scanner, Claude and the user each have their own row, so the scanner never overwrites what Claude or the user said. When they disagree, both are returned, the user's first, then Claude's, then the scanner's. Gotchas and conventions are lists instead: every distinct statement gets its own row, and repeating one (ignoring capital letters) does not add a duplicate.
 
 ### links
 
@@ -72,7 +72,7 @@ Remembers the fingerprint of each important file at the last scan, so the server
 
 ### facts_search
 
-A full text search table (SQLite's FTS5 feature) that mirrors the value and key columns of facts. It lets Claude search with plain words, like "docker" or "migration", and get the matching facts ranked by relevance. It is kept in sync with triggers, which are small rules SQLite runs automatically whenever a fact is added, changed or removed.
+A full text search table (SQLite's FTS5 feature) that mirrors the category, key and value columns of facts. It lets Claude search with plain words, like "docker" or "migration", and get the matching facts ranked by relevance. It is kept in sync with triggers, which are small rules SQLite runs automatically whenever a fact is added, changed or removed.
 
 ### meta
 
@@ -88,56 +88,6 @@ For a small Node web app, the database might hold:
 - Entity "external: postgres", linked to the project with depends_on.
 - Entity "external: vercel", linked to the project with deploys_to, fact from ci.yml.
 
-## Draft SQL
+## The real SQL
 
-This is the starting schema, to be refined during phase 1.
-
-    CREATE TABLE entities (
-      id INTEGER PRIMARY KEY,
-      kind TEXT NOT NULL,
-      name TEXT NOT NULL,
-      summary TEXT,
-      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      UNIQUE (kind, name)
-    );
-
-    CREATE TABLE facts (
-      id INTEGER PRIMARY KEY,
-      entity_id INTEGER NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
-      category TEXT NOT NULL,
-      key TEXT NOT NULL,
-      value TEXT NOT NULL,
-      source TEXT NOT NULL CHECK (source IN ('scanner', 'claude', 'user')),
-      confidence REAL NOT NULL DEFAULT 0.7,
-      source_file TEXT,
-      source_hash TEXT,
-      verified_at TEXT,
-      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-    );
-    CREATE INDEX facts_by_category ON facts (category);
-    CREATE INDEX facts_by_entity ON facts (entity_id);
-
-    CREATE TABLE links (
-      id INTEGER PRIMARY KEY,
-      from_entity_id INTEGER NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
-      to_entity_id INTEGER NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
-      relation TEXT NOT NULL,
-      note TEXT,
-      UNIQUE (from_entity_id, to_entity_id, relation)
-    );
-
-    CREATE TABLE file_hashes (
-      path TEXT PRIMARY KEY,
-      hash TEXT NOT NULL,
-      scanned_at TEXT NOT NULL
-    );
-
-    CREATE VIRTUAL TABLE facts_search USING fts5 (
-      key, value, content='facts', content_rowid='id'
-    );
-
-    CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-
-The triggers that keep facts_search in sync, and the handling of "only one row per key" for single-valued categories, will be written in db.py during phase 1.
+The schema lives in the file src/token_saver/db.py, in the list named MIGRATIONS. Each entry upgrades the database by one version, and the meta table records which version a database is at, so old databases are upgraded automatically when a newer Token Saver opens them. Never edit a migration that has shipped: add a new one.
