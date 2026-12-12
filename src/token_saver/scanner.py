@@ -33,7 +33,7 @@ LANGUAGES = {
     ".hpp": "C++", ".c": "C", ".h": "C", ".rb": "Ruby", ".php": "PHP", ".swift": "Swift",
     ".lua": "Lua", ".gd": "GDScript", ".dart": "Dart", ".scala": "Scala", ".zig": "Zig",
     ".html": "HTML", ".css": "CSS", ".scss": "CSS", ".vue": "Vue", ".svelte": "Svelte",
-    ".sh": "Shell", ".ps1": "PowerShell",
+    ".sh": "Shell", ".ps1": "PowerShell", ".nvgt": "NVGT (AngelScript)", ".bgt": "BGT",
 }
 # Languages that count as "markup" and should not win primary over real code.
 SECONDARY_ONLY = {"HTML", "CSS", "Shell", "PowerShell"}
@@ -282,14 +282,14 @@ def detect_docs(root: Path) -> list[Found]:
     if readme:
         text = _read(root, readme) or ""
         paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
-        body = next((p for p in paragraphs if not p.startswith(("#", "[!", "<", "!["))), None)
+        body = next((p for p in paragraphs if not p.startswith(("#", "[!", "<", "![", ">", "---", "***"))), None)
         if body:
             summary = " ".join(body.split())
             found.append(Found("overview", "summary", summary[:240] + ("..." if len(summary) > 240 else ""), readme))
-    docs = [n for n in ("CONTRIBUTING.md", "DEVELOPMENT.md", "CLAUDE.md", "AGENTS.md") if (root / n).exists()]
-    for folder in ("docs", "doc"):
-        if (root / folder).is_dir():
-            docs += sorted(p.relative_to(root).as_posix() for p in (root / folder).rglob("*.md"))[:10]
+    docs = sorted(p.name for p in root.glob("*.md") if not p.name.lower().startswith("readme"))
+    doc_folders = sorted(d for d in root.iterdir() if d.is_dir() and "doc" in d.name.lower())
+    for folder in doc_folders:
+        docs += sorted(p.relative_to(root).as_posix() for p in folder.rglob("*.md"))[:12]
     if docs:
         found.append(Found("location", "docs", "Developer docs: " + ", ".join(docs)))
     env_example = next((n for n in (".env.example", ".env.sample", ".env.template") if (root / n).exists()), None)

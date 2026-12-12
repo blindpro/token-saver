@@ -110,3 +110,15 @@ def test_broken_files_do_not_crash(tmp_path: Path):
     (tmp_path / "pyproject.toml").write_text("[[[")
     f = facts_of(tmp_path)
     assert "gotcha.package_json" in f
+
+
+def test_docs_in_odd_places_and_quote_readme(tmp_path: Path):
+    (tmp_path / "README.md").write_text("# G\n\n> Notice: made with tools.\n\nA war game set in the future.\n")
+    (tmp_path / "PORTING.md").write_text("")
+    (tmp_path / "agent documentation").mkdir()
+    (tmp_path / "agent documentation" / "bugs.md").write_text("")
+    (tmp_path / "main.nvgt").write_text("")
+    f = facts_of(tmp_path)
+    assert f["overview.summary"] == "A war game set in the future."
+    assert f["location.docs"] == "Developer docs: PORTING.md, agent documentation/bugs.md"
+    assert f["language.primary"] == "NVGT (AngelScript)"

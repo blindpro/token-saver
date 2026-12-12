@@ -55,6 +55,26 @@ SERIES = {
         ],
         "check": {"env": {}, "cmd": [sys.executable, "-m", "pytest", "-q"]},
     },
+    "wftf": {
+        # A real project, copied without sounds, binaries and data files.
+        "source": r"C:\Users\ATRC\OneDrive\projects\AI generated projects\war from the future",
+        "game": "war from the future",
+        "ignore": ["*.ogg", "*.wav", "*.mp3", "*.exe", "*.dll", "*.dat", "*.zip", ".git",
+                   ".claude", "sounds", "potential_sound_directory", "recovered", "recovered_raw",
+                   "logs", "fmedia"],
+        "prompts": [
+            "How is the vehicle system implemented? Name the main files and briefly explain how "
+            "vehicles move and take damage.",
+            "How do I compile and run the client and the server? Answer briefly.",
+            "Where does the server handle a player buying something from a store? Name the file "
+            "and function.",
+            "Make the server log a line whenever a player buys something from a store, with the "
+            "player name and the item. Keep the change small.",
+            "How does a raid start and end? Answer briefly, naming the files and functions involved.",
+            "Make vehicles take 10 percent less damage. Keep the change small.",
+        ],
+        "check": None,
+    },
     "arena-long": {
         "game": "arena",
         "prompts": [
@@ -90,11 +110,11 @@ def clean_env() -> dict:
     return env
 
 
-def prepare(game: str, dest: Path) -> Path:
+def prepare(game: str, dest: Path, source: str | None = None, ignore: list[str] | None = None) -> Path:
     project = dest / game
-    shutil.copytree(HERE / "games" / game, project,
+    shutil.copytree(Path(source) if source else HERE / "games" / game, project,
                     ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", ".token_saver",
-                                                  "local.toml", "_assets.py", "dist"))
+                                                  "local.toml", "_assets.py", "dist", *(ignore or [])))
     sh(["git", "init", "-q", "-b", "main"], project)
     sh(["git", "add", "-A"], project)
     sh(["git", "-c", "user.name=live-test", "-c", "user.email=live-test@example.invalid",
@@ -164,7 +184,9 @@ def run_session(claude: str, prompt: str, project: Path, config: Path, settings:
     }
 
 
-def check(project: Path, spec: dict) -> bool:
+def check(project: Path, spec: dict | None) -> bool | str:
+    if spec is None:
+        return "not checked"
     env = {**clean_env(), **spec["env"]}
     return sh(spec["cmd"], project, env=env, timeout=300).returncode == 0
 
@@ -235,7 +257,7 @@ def main() -> None:
 
     for cond in ("without", "with"):
         enabled = cond == "with"
-        project = prepare(series.get("game", args.game), work / cond)
+        project = prepare(series.get("game", args.game), work / cond, series.get("source"), series.get("ignore"))
         config = mcp_config(work / f"{cond}-mcp.json", project, enabled)
         settings = hook_settings(work / "hook-settings.json") if enabled else None
         sessions = []
