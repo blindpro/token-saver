@@ -196,10 +196,15 @@ def dump_facts(project: Path) -> list[str]:
     if not db.exists():
         return []
     conn = sqlite3.connect(db)
+    systems = conn.execute(
+        "SELECT name, summary FROM entities WHERE kind = 'system' ORDER BY id").fetchall()
     rows = conn.execute(
-        "SELECT f.category, f.key, f.value, f.source FROM facts f ORDER BY f.id").fetchall()
+        "SELECT e.name, f.category, f.key, f.value, f.source FROM facts f"
+        " JOIN entities e ON e.id = f.entity_id ORDER BY f.id").fetchall()
     conn.close()
-    return [f"{c}.{k}: {v} ({s})" for c, k, v, s in rows]
+    out = [f"system {n}: {s}" for n, s in systems]
+    out += [f"{'' if e == 'project' else e + ' '}{c}.{k}: {v} ({s})" for e, c, k, v, s in rows]
+    return out
 
 
 def total(s: dict) -> int:
@@ -245,7 +250,24 @@ def main() -> None:
     ap.add_argument("--model", default="sonnet")
     ap.add_argument("--workdir", required=True, help="Scratch folder for the project copies.")
     ap.add_argument("--budget", type=float, default=1.0, help="Dollar cap per session.")
+    ap.add_argument("--repeats", type=int, default=1, help="Run the whole series this many times.")
     args = ap.parse_args()
+    totals = {"without": [], "with": []}
+    for i in range(args.repeats):
+        results = run_series(args, i + 1)
+        for cond in totals:
+            totals[cond].append(sum(s["cost_usd"] or 0 for s in results[cond]["sessions"]))
+    if args.repeats > 1:
+        lines = [f"Repeats of {args.game}, {args.repeats} runs, dollars per series:"]
+        for cond, costs in totals.items():
+            lines.append(f"- {cond}: " + ", ".join(f"{c:.3f}" for c in costs)
+                         + f"; mean {sum(costs) / len(costs):.3f}")
+        print("\n".join(lines))
+        out = HERE / "results" / f"{datetime.now():%Y%m%d-%H%M%S}-repeats.md"
+        out.write_text("\n".join(lines) + "\n")
+
+
+def run_series(args, repeat: int) -> dict:
 
     claude = shutil.which("claude")
     if not claude:
@@ -253,7 +275,7 @@ def main() -> None:
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     work = Path(args.workdir) / f"live-{stamp}"
     series = SERIES[args.game]
-    results = {"game": args.game, "model": args.model}
+    results = {"game": args.game, "model": args.model, "repeat": repeat}
 
     for cond in ("without", "with"):
         enabled = cond == "with"
@@ -270,6 +292,7 @@ def main() -> None:
 
     report = write_report(results, HERE / "results", stamp)
     print(f"report: {report}")
+    return results
 
 
 if __name__ == "__main__":

@@ -30,7 +30,7 @@ INSTRUCTIONS = (
     "Stores facts about this project from earlier sessions. Its overview is normally shown "
     "at session start; if not, call get_overview before exploring. Use stored facts directly "
     "unless marked POSSIBLY STALE. Save lasting discoveries with record_facts in one call, "
-    "alongside other tool calls or at the end, not as separate steps."
+    "alongside other tool calls, and only what you already learned: never read more to save."
 )
 
 
@@ -115,8 +115,8 @@ def link_entities(from_entity: str, relation: str, to_entity: str, note: str | N
 
 
 def record_system(name: str, summary: str, files: list[str] | None = None) -> str:
-    """Save a system (feature area, e.g. match, inventory): one or two sentences on how it
-    works and the files that implement it, so later sessions need not search for it."""
+    """Save a system (feature area, e.g. match, inventory): its key functions and what each
+    does, plus its files. Save only what you already learned; never read more to save."""
     with _open() as (conn, root):
         return store.set_system(conn, name, summary, files, root) + f" system {name}"
 

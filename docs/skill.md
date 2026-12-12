@@ -86,3 +86,11 @@ Live run 2 showed that the first MCP tool call in a session costs an extra turn,
 3. The MCP server stays available as an alternative, for clients without hooks.
 
 The skill and the CLAUDE.md pointer should therefore name the commands, not the MCP tools.
+
+## Update after live run 4: when to save
+
+- Save only what was already learned while doing the task, and only if it took real effort to find.
+- Never read or search more just to have something to save.
+- System summaries name the key functions and what each does, not just the files.
+
+These rules are now in the hook's command list, which is the text Claude actually sees each session.

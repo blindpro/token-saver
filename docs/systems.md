@@ -3,7 +3,7 @@
 A system is a feature area of a project, such as the match system, the inventory or the save system. Token Saver stores, for each system:
 
 - its name,
-- a summary of how it works, in one or two sentences,
+- a summary of how it works that names the key functions and what each does,
 - the files that implement it,
 - optionally, facts and gotchas about it, and links to other systems.
 
@@ -15,7 +15,7 @@ When a user asks about the match system, Claude normally lists folders and searc
 
 1. Claude saves a system after it has worked out where a feature lives:
 
-       token-saver system match "Pairs players by rating; the queue is polled every 2 seconds." src/match.js src/match/queue.js
+       token-saver system store "store_transact in server/wftfserver.nvgt handles buy and sell (negative amount sells); the purchase message handler asks for the amount." server/wftfserver.nvgt server/includes/store.nvgt
 
 2. The session start overview lists the names of all known systems, so Claude knows they exist.
 3. Claude looks one up by name or by words from the user's request:
@@ -31,3 +31,7 @@ A system's files are edited all the time, so an edit does not mark them stale. A
 ## Storage
 
 A system is an entity of kind "system", with the summary in the entity's summary column. Each file is a location fact on that entity, keyed by its path. No schema change was needed.
+
+## Lessons from live run 4
+
+Claude's own search finds files in one or two calls, even in a large project, so a system that only lists files saves little. A system pays off when its summary names the key functions and what they do, so a later session can go straight to the right function and read less. Systems must also be saved from what Claude already learned for the task: in run 4, saving a system made Claude read extra code, and that one session cost more than the savings elsewhere. The hook's guidance now says both things.
