@@ -95,3 +95,36 @@ Sessions 1 to 3 (learning): 0.244 without, 0.281 with. Sessions 4 to 6 (using wh
 1. Test on a real, larger project, ideally one of the user's own, with a series of realistic requests.
 2. Tune the guidance on when saving is worth a turn.
 3. Repeat runs to measure the noise, now that there is a reliable pattern to confirm.
+
+## Run 4: 2026-12-12, War from the Future (a real NVGT game), six sessions, Sonnet
+
+Raw numbers are in tests/live/results/20261212-115113.md. The project is about 38,000 lines of NVGT code (client and server), copied without sounds and binaries. There are no automated tests, so correctness was judged by reading the answers: all twelve were sensible, and the code changes in both runs were small and in the right places.
+
+Totals across the six sessions:
+
+- Without Token Saver: 970,013 tokens, 46 turns, 0.682 dollars.
+- With Token Saver: 1,118,154 tokens, 47 turns, 0.710 dollars.
+
+About 4 percent more expensive with Token Saver: within noise, so effectively a tie again.
+
+Per session, in dollars, without then with:
+
+1. How vehicles work: 0.154 then 0.147. The with session saved a vehicle system.
+2. How to compile and run: 0.083 then 0.078. Saved the compile commands.
+3. Where store purchases are handled: 0.063 then 0.130. The with session took 8 turns against 3, reading extra code to write a good store summary.
+4. Log store purchases: 0.139 then 0.124, 10 turns against 12, helped by the store system.
+5. How raids work: 0.156 then 0.131.
+6. Vehicles take 10 percent less damage: 0.088 then 0.100. Despite the saved vehicle system, Claude still searched for the damage code, and also compiled the server to check its change.
+
+## What run 4 tells us
+
+1. Claude's own search is already efficient. Even in a 38,000-line project, Grep found the right file and function in one or two calls. A system that only lists files saves little, because finding files is cheap. What costs money is reading code to understand it, and the fixed cost of every turn.
+2. Saving can cause extra work. In session 3, being asked to save a system made Claude read more than the question needed, to write a better summary. That one session cost more than all the savings elsewhere.
+3. Setup facts are the clearest win: compile commands, setup steps and gotchas are hard to find, rarely change, and were reused without re-checking in every run.
+
+## What to change
+
+1. Tell Claude to save only what it already learned while doing the task, never to read more in order to save.
+2. Make system notes worth more than a Grep: name the key functions and what they do (for example "store_transact in server/wftfserver.nvgt handles buy and sell; negative amount means sell"), so a later session can jump straight to the right function and read less.
+3. Keep the scanner, the hook and setup facts, which work. Treat systems as an experiment until a run shows them paying off.
+4. Repeat runs. Per-session differences of 20 percent or more happen just from Claude choosing a different path, so single runs cannot show a 10 percent effect reliably.
