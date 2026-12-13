@@ -102,3 +102,24 @@ def test_lookup_shows_current_lines(conn, tmp_path: Path):
     assert "store_transact store.nvgt:2" in render.lookup(conn, tmp_path, query="store")
     (tmp_path / "store.nvgt").write_text("int a;\nint b;\nint c;\nvoid store_transact(int p)\n{\n}\n")
     assert "store_transact store.nvgt:4" in render.lookup(conn, tmp_path, query="store")
+
+
+def test_system_files_are_not_counted_as_facts(conn, tmp_path: Path):
+    store.set_system(conn, "combat", "attack() in fight.py", ["fight.py", "items.py"], root=tmp_path)
+    store.record_fact(conn, "gotcha", "dice", "damage is rolled twice", entity="combat")
+    assert store.count_facts_by_category(conn) == {"gotcha": 1}
+    assert sorted(store.get_system(conn, "combat", tmp_path).files) == ["fight.py", "items.py"]
+
+
+def test_overview_says_when_no_systems(conn, tmp_path: Path):
+    store.record_fact(conn, "build", "command", "make")
+    assert "none saved yet" in render.overview(conn, tmp_path)
+
+
+def test_hook_mentions_project_claude_md(tmp_path: Path, monkeypatch):
+    from token_saver import hook
+    (tmp_path / "pyproject.toml").write_text("[project]\nname = 'x'\n")
+    monkeypatch.setenv("TOKEN_SAVER_ROOT", str(tmp_path))
+    assert "own CLAUDE.md" not in hook.session_context(tmp_path)
+    (tmp_path / "CLAUDE.md").write_text("Run make.\n")
+    assert "own CLAUDE.md" in hook.session_context(tmp_path)

@@ -192,3 +192,35 @@ Setup facts are being saved again: the compile commands, how the client picks a 
 ## Where things stand
 
 Across the real project, Token Saver now saves roughly 5 to 10 percent per series of six sessions, with less variation from run to run. The savings come from setup facts and from system notes that name functions with their live line numbers. The scanner and session start hook cost little and are worth keeping.
+
+## Run 7: 2026-12-12, Blind Arena Tournament
+
+Raw numbers are in tests/live/results/20261212-234321.md. The earlier attempt, 20261212-132538, is not usable: five of the six with sessions hit the usage limit and cost nothing. The report now marks failed sessions and says when totals are not comparable.
+
+- Without Token Saver: 0.835 dollars, 61 turns.
+- With Token Saver: 0.804 dollars, 42 turns.
+
+About 4 percent cheaper, with a third fewer turns. Per session, without then with:
+
+1. How matchmaking works: 0.156 then 0.161.
+2. How to run checks and deploy: 0.091 then 0.082. The project's own CLAUDE.md already covers this, so there is little to gain.
+3. Where weapon damage is calculated: 0.090 then 0.106. A new topic, plus the cost of saving a system note.
+4. Log players joining a match: 0.104 then 0.123. No stored fact covered joining, so the lookup was pure overhead.
+5. How parties work: 0.209 then 0.131. The matchmaking note already named partyMatch and joinPartyGame: the biggest win.
+6. Party size limit 5: 0.186 then 0.200. Both conditions spent most of the cost running the full checks (200 and 326 seconds).
+
+## Lessons
+
+1. Savings come only when a later session revisits a topic. Four of the six prompts were new topics, each paying to learn and save.
+2. A find that comes back empty is a wasted turn. It is cheap, but on a project with a good CLAUDE.md it adds up.
+3. Each system also creates one location fact per file. These repeat what the system note already says and pad the fact count.
+4. The session start context is small, about 2.7 kilobytes, so it is not where the cost goes.
+5. Code changes are dominated by verification. The quick check fact was saved but session 6 still ran the full checks.
+
+## Changes after run 7, not yet measured
+
+1. A new live series, bat-revisit: eight sessions on Blind Arena Tournament that come back to matchmaking, damage and parties.
+2. When the project has its own CLAUDE.md, the session start text says to answer from it without a find and never to save what it already states.
+3. Claude is told to use find only when a listed system or fact could cover the question. The overview now says when no systems are saved yet.
+4. A system's files no longer count as separate facts in the overview, and the live report shows them on the system's line.
+5. Claude is told to save the fastest check for a small change as test.quick and to run that after small changes, keeping the full checks for when the user asks or before a deploy.

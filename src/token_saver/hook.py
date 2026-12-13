@@ -27,7 +27,7 @@ def cli_command() -> str:
     return f'"{Path(sys.executable).as_posix()}" -m token_saver'
 
 
-def usage(cmd: str) -> str:
+def usage(cmd: str, has_claude_md: bool = False) -> str:
     name = "token-saver" if cmd == "token-saver" else "TS"
     lines = ["Token Saver commands. Run them with Bash, batched with other commands."]
     if name == "TS":
@@ -40,11 +40,18 @@ def usage(cmd: str) -> str:
         f'  {name} system NAME "SUMMARY" FILE...   save a system. SUMMARY names the key functions '
         "and what each does (e.g. store_transact in server.nvgt: buy and sell, negative amount sells)",
         f'  {name} verify ID confirmed|wrong ["CORRECTION"]',
-        "Before searching the codebase for a feature, try find. Always save build, run and setup "
-        "commands once you have found them. Otherwise save only what you already learned while "
-        "doing the task and that took real effort to find: gotchas, where a system lives and its "
-        "key functions. Never read or search more just to have something to save.",
+        "Before searching the codebase for a feature, try find, but only when a listed system or "
+        "fact could cover it: if nothing listed matches, search the code directly. Always save "
+        "build, run and setup commands once you have found them, and save the fastest command "
+        "that checks a small change as test.quick. Otherwise save only what you already learned "
+        "while doing the task and that took real effort to find: gotchas, where a system lives "
+        "and its key functions. Never read or search more just to have something to save.",
+        "After a small change, run the quickest check that covers it (test.quick if saved), not "
+        "the full checks, unless the user asks for them or is about to deploy.",
     ]
+    if has_claude_md:
+        lines.append("This project has its own CLAUDE.md, already in context: answer from it "
+                     "without a find, and never save a fact it already states.")
     return "\n".join(lines)
 
 
@@ -56,7 +63,8 @@ def session_context(cwd: str | Path) -> str:
     conn = db.open_project_db(root)
     try:
         scanner.scan(conn, root)
-        return "Token Saver. " + render.overview(conn, root) + "\n" + usage(cmd)
+        has_claude_md = (Path(root) / "CLAUDE.md").is_file() or (Path(root) / ".claude" / "CLAUDE.md").is_file()
+        return "Token Saver. " + render.overview(conn, root) + "\n" + usage(cmd, has_claude_md)
     finally:
         conn.close()
 

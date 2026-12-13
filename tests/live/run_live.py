@@ -94,6 +94,30 @@ SERIES = {
         ],
         "check": None,
     },
+    "bat-revisit": {
+        # Blind Arena Tournament again, but later sessions come back to the topics
+        # earlier ones learned, the way work on one game goes over a week.
+        "source": r"C:\Users\ATRC\OneDrive\projects\AI generated projects\Blind Arena Tournament",
+        "game": "Blind Arena Tournament",
+        "ignore": ["*.mp3", "*.ogg", "*.wav", "*.png", "*.jpg", "*.pak", "*.exe", "*.dll", "*.zip",
+                   "*.jsonl", "*.log", ".git", ".claude", "node_modules", "original", "film",
+                   "trailer", "voice_test", "logs"],
+        "prompts": [
+            "How does matchmaking work: how do players get put into a match? Name the main "
+            "files and functions briefly.",
+            "How is weapon damage calculated when a bullet hits a player? Name the file and "
+            "function and the order of adjustments, briefly.",
+            "Make the server log a line whenever a player joins a match, with the player name "
+            "and the match mode. Keep the change small.",
+            "Make explosions deal 20 percent less damage. Keep the change small.",
+            "How does a party get into a match together? Answer briefly, naming the files and "
+            "functions involved.",
+            "Make the party size limit 5 instead of 4. Keep the change small.",
+            "Where is armor applied when a player is hit? Name the file and function.",
+            "How does a League match pick its players? Name the file and function briefly.",
+        ],
+        "check": None,
+    },
     "arena-long": {
         "game": "arena",
         "prompts": [
@@ -221,8 +245,13 @@ def dump_facts(project: Path) -> list[str]:
         "SELECT e.name, f.category, f.key, f.value, f.source FROM facts f"
         " JOIN entities e ON e.id = f.entity_id ORDER BY f.id").fetchall()
     conn.close()
-    out = [f"system {n}: {s}" for n, s in systems]
-    out += [f"{'' if e == 'project' else e + ' '}{c}.{k}: {v} ({s})" for e, c, k, v, s in rows]
+    files: dict[str, list[str]] = {}
+    for e, c, k, v, _ in rows:
+        if c == "location" and k == v and e != "project":
+            files.setdefault(e, []).append(v)
+    out = [f"system {n}: {s} Files: {', '.join(files.get(n, [])) or 'none'}." for n, s in systems]
+    out += [f"{'' if e == 'project' else e + ' '}{c}.{k}: {v} ({s})" for e, c, k, v, s in rows
+            if not (c == "location" and k == v and e != "project")]
     return out
 
 
@@ -238,7 +267,9 @@ def write_report(results: dict, out_dir: Path, stamp: str) -> Path:
         ss = results[cond]["sessions"]
         lines.append(f"Total {cond}: {sum(total(s) for s in ss):,} tokens, "
                      f"{sum(s['turns'] or 0 for s in ss)} turns, "
-                     f"{round(sum(s['cost_usd'] or 0 for s in ss), 3)} dollars.")
+                     f"{round(sum(s['cost_usd'] or 0 for s in ss), 3)} dollars."
+                     + (f" {sum(1 for s in ss if s.get('is_error'))} sessions failed: totals not comparable."
+                        if any(s.get("is_error") for s in ss) else ""))
     lines.append("")
     for cond in ("without", "with"):
         lines.append(f"## {cond} Token Saver")
@@ -251,6 +282,7 @@ def write_report(results: dict, out_dir: Path, stamp: str) -> Path:
                 f"{s['turns']} turns, {s['cost_usd']} dollars, {s['seconds']} seconds, "
                 f"tests pass afterwards: {s['tests_pass']}. "
                 f"Tools: {', '.join(s.get('tools', [])) or 'none'}."
+                + (f" FAILED: {s['answer'][:200]}" if s.get("is_error") else "")
             )
         lines.append("")
     if results["with"]["facts"]:

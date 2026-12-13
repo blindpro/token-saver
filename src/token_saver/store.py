@@ -326,7 +326,13 @@ def find_facts(
 
 
 def count_facts_by_category(conn: sqlite3.Connection) -> dict[str, int]:
-    rows = conn.execute("SELECT category, COUNT(*) AS n FROM facts GROUP BY category").fetchall()
+    # A system's file list is stored as location facts keyed by the path; it is
+    # part of the system, not a fact of its own, so it is not counted.
+    rows = conn.execute(
+        "SELECT f.category, COUNT(*) AS n FROM facts f JOIN entities e ON e.id = f.entity_id"
+        " WHERE NOT (f.category = 'location' AND f.key = f.value AND e.kind != 'project')"
+        " GROUP BY f.category"
+    ).fetchall()
     return {r["category"]: r["n"] for r in rows}
 
 

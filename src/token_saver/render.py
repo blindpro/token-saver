@@ -81,6 +81,8 @@ def overview(conn: sqlite3.Connection, root) -> str:
     systems = store.list_systems(conn)
     if systems:
         lines.append(f"systems (look up for files and how they work): {', '.join(systems[:30])}")
+    else:
+        lines.append("systems: none saved yet, so search the code for features directly.")
 
     total = sum(counts.values())
     if total > shown:
