@@ -38,8 +38,19 @@ def test_node_check_deploy_and_quick_scripts(tmp_path: Path):
         "check": "node tools/run_checks.js", "deploy": "git push", "test:unit": "jest unit"}}))
     f = facts_of(tmp_path)
     assert f["test.check"] == "npm run check (node tools/run_checks.js)"
-    assert f["deploy.command"] == "npm run deploy (git push)"
+    assert f["deploy.command"].startswith("npm run deploy (git push)")
+    assert "does not replace the project's own deploy steps" in f["deploy.command"]
     assert f["test.quick"] == "npm run test:unit (jest unit)"
+
+
+def test_claude_md_deploy_steps_win_over_the_script(tmp_path: Path):
+    (tmp_path / "package.json").write_text('{"scripts": {"deploy": "git push"}}')
+    conn = db.connect(":memory:")
+    scanner.scan(conn, tmp_path)
+    assert store.find_facts(conn, category="deploy")
+    (tmp_path / "CLAUDE.md").write_text("Deploy with deploy.bat.")
+    scanner.scan(conn, tmp_path)
+    assert not store.find_facts(conn, category="deploy")
 
 
 def test_no_quick_check_is_invented(tmp_path: Path):

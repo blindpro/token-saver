@@ -147,6 +147,11 @@ def detect_python(root: Path) -> list[Found]:
     return found
 
 
+def _claude_md_covers_deploy(root: Path) -> bool:
+    return any(re.search(r"\bdeploy", _read(root, name) or "", re.IGNORECASE)
+               for name in ("CLAUDE.md", ".claude/CLAUDE.md"))
+
+
 def detect_node(root: Path) -> list[Found]:
     text = _read(root, "package.json")
     if text is None:
@@ -169,7 +174,7 @@ def detect_node(root: Path) -> list[Found]:
     run = "npm run" if pm == "npm" else pm
     mapping = [("build", "build", "command"), ("test", "test", "command"),
                ("dev", "run", "dev"), ("start", "run", "start"), ("lint", "build", "lint"),
-               ("check", "test", "check"), ("deploy", "deploy", "command")]
+               ("check", "test", "check")]
     # The project's own quick check, if it names one: the first match wins.
     quick = next((s for s in ("test:quick", "check:quick", "test:fast", "check:fast", "test:unit")
                   if s in scripts), None)
@@ -179,6 +184,12 @@ def detect_node(root: Path) -> list[Found]:
         if script in scripts:
             cmd = f"{pm} test" if script == "test" and pm == "npm" else f"{run} {script}"
             found.append(Found(category, key, f"{cmd} ({scripts[script]})", "package.json"))
+    # A deploy script may skip steps the project's own instructions require, such
+    # as running the checks, so it never competes with a CLAUDE.md that covers deploying.
+    if "deploy" in scripts and not _claude_md_covers_deploy(root):
+        found.append(Found("deploy", "command",
+                           f"{run} deploy ({scripts['deploy']}). Found in package.json; does not "
+                           "replace the project's own deploy steps", "package.json"))
 
     deps = {**pkg.get("dependencies", {}), **pkg.get("devDependencies", {})}
     frameworks = [("next", "Next.js"), ("nuxt", "Nuxt"), ("@sveltejs/kit", "SvelteKit"),
@@ -329,7 +340,13 @@ def detect(root: str | Path) -> list[Found]:
 def scan(conn: sqlite3.Connection, root: str | Path) -> dict[str, int]:
     """Detect facts and save them. Returns counts of saved, updated, unchanged."""
     counts = {"saved": 0, "updated": 0, "unchanged": 0}
-    for f in detect(root):
+    found = detect(root)
+    if not any((f.category, f.key) == ("deploy", "command") for f in found):
+        # Drop a deploy script saved by an earlier scan that should no longer be shown.
+        with conn:
+            conn.execute("DELETE FROM facts WHERE source = 'scanner' AND category = 'deploy'"
+                         " AND key = 'command' AND source_file = 'package.json'")
+    for f in found:
         _, status = store.record_fact(conn, f.category, f.key, f.value, source="scanner",
                                       source_file=f.source_file, root=root)
         counts[status] += 1

@@ -1,6 +1,6 @@
 # Findings from live tests
 
-Raw results for runs 4 to 8 are not published, because they quote code from private games. The scores are all here.
+Raw results for runs 4 to 9 are not published, because they quote code from private games. The scores are all here.
 
 ## Run 1: 2026-12-12, dungeon game, Sonnet
 
@@ -251,3 +251,23 @@ One saved fact was poor: test.quick was stored as a syntax check only, although 
 
 1. The scanner picks up check and deploy scripts from package.json, and a quick check if the project names one.
 2. Claude is told that test.quick must test behaviour, to prefer the project's own quick check, and never to save a syntax-only check.
+
+## Run 9: 2026-12-14, Blind Arena Tournament, after the check and deploy changes
+
+Raw numbers are in tests/live/results/private/20261214-205129.md. One run.
+
+- Without Token Saver: 0.817 dollars, 1,287,643 tokens, 57 turns.
+- With Token Saver: 0.596 dollars, 843,539 tokens, 39 turns.
+
+About 27 percent cheaper. Mean of runs 8 and 9: 0.840 without, 0.645 with, about 23 percent cheaper. Per session, without then with:
+
+1. How matchmaking works: 0.168 then 0.103. Nothing had been learned yet.
+2. How to run checks and deploy: 0.064 then 0.029, with no tool calls. The answer was worse: it gave npm run deploy from the new scanner fact, though the project's CLAUDE.md says to use deploy.bat, which also runs the checks.
+3. Where weapon damage is calculated: 0.080 then 0.092. A damage note was saved this time.
+4. Log players joining a match: 0.156 then 0.084. The with change was worse: it logs before a round start that can switch the mode, so some joins show the old mode.
+5. How parties work: 0.153 then 0.141.
+6. Party size limit 5: 0.196 then 0.147, and 216 seconds then 25.
+
+About half of the saving came from sessions 2 and 4, where the answer was worse. No test.quick fact was saved: the bad one did not return, but no good one replaced it.
+
+Fixed after run 9, not yet measured: the scanner leaves out the deploy script when the project's CLAUDE.md mentions deploying, removes one saved by an earlier scan, and otherwise labels it as not replacing the project's own deploy steps.
