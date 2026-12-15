@@ -102,3 +102,7 @@ Most useful right now:
 - Runs on larger projects and in languages other than JavaScript, Python and NVGT.
 - Runs on Mac and Linux.
 - Checks that answers are as good with Token Saver as without it, not only cheaper.
+
+## License
+
+MIT. See the LICENSE file.
