@@ -9,7 +9,9 @@ would normally hold) differs between the two conditions.
 Usage:
     python tests/live/run_live.py --game dungeon --model sonnet --workdir <scratch folder>
 
-Results are written to tests/live/results/ as JSON and markdown.
+Results are written to tests/live/results/ as JSON and markdown. Series with a
+"source" (a real project outside this repository) go to results/private/, which
+git ignores, because results quote the project's code.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -190,6 +193,9 @@ def run_session(claude: str, prompt: str, project: Path, config: Path, settings:
     tools = BASE_TOOLS + (["mcp__token-saver"] if enabled else [])
     cmd = [claude, "-p", prompt, "--output-format", "stream-json", "--verbose", "--model", model,
            "--mcp-config", str(config), "--strict-mcp-config",
+           # Leave out the user's own settings: they may install the Token Saver
+           # hook for every project, which would switch it on in both conditions.
+           "--setting-sources", "project,local",
            "--allowedTools", ",".join(tools), "--permission-mode", "acceptEdits",
            "--no-session-persistence", "--max-budget-usd", str(budget)]
     if enabled:
@@ -259,9 +265,14 @@ def total(s: dict) -> int:
     return s["input_tokens"] + s["cache_creation_tokens"] + s["cache_read_tokens"] + s["output_tokens"]
 
 
+def redact(text: str) -> str:
+    """Hide email and server login addresses, since results are committed."""
+    return re.sub(r"[\w.+-]+@(?:[\w-]+\.)+[A-Za-z]{2,}\b", "USER@HOST", text)
+
+
 def write_report(results: dict, out_dir: Path, stamp: str) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / f"{stamp}.json").write_text(json.dumps(results, indent=2))
+    (out_dir / f"{stamp}.json").write_text(redact(json.dumps(results, indent=2)))
     lines = [f"# Live run {stamp}", "", f"Game: {results['game']}. Model: {results['model']}.", ""]
     for cond in ("without", "with"):
         ss = results[cond]["sessions"]
@@ -291,7 +302,7 @@ def write_report(results: dict, out_dir: Path, stamp: str) -> Path:
         lines.extend(f"- {f}" for f in results["with"]["facts"])
         lines.append("")
     report = out_dir / f"{stamp}.md"
-    report.write_text("\n".join(lines))
+    report.write_text(redact("\n".join(lines)))
     return report
 
 
@@ -336,12 +347,15 @@ def run_series(args, repeat: int) -> dict:
         sessions = []
         for prompt in series["prompts"]:
             s = run_session(claude, prompt, project, config, settings, args.model, args.budget)
+            if not enabled and (project / ".token_saver").exists():
+                sys.exit("Token Saver ran in the without condition: the comparison is not valid")
             s["tests_pass"] = check(project, series["check"])
             sessions.append(s)
             print(f"{cond}: {total(s):,} tokens, {s['turns']} turns, error={s['is_error']}", flush=True)
         results[cond] = {"project": str(project), "sessions": sessions, "facts": dump_facts(project)}
 
-    report = write_report(results, HERE / "results", stamp)
+    report = write_report(
+        results, HERE / "results" / ("private" if "source" in series else ""), stamp)
     print(f"report: {report}")
     return results
 

@@ -42,8 +42,10 @@ def usage(cmd: str, has_claude_md: bool = False) -> str:
         f'  {name} verify ID confirmed|wrong ["CORRECTION"]',
         "Before searching the codebase for a feature, try find, but only when a listed system or "
         "fact could cover it: if nothing listed matches, search the code directly. Always save "
-        "build, run and setup commands once you have found them, and save the fastest command "
-        "that checks a small change as test.quick. Otherwise save only what you already learned "
+        "build, run and setup commands once you have found them. Save as test.quick the fastest "
+        "command that tests behaviour, preferring the project's own (a quick option of its check "
+        "script, or one targeted test file). Never save a syntax-only check, such as node --check "
+        "or py_compile, as test.quick: if you know nothing better, save none. Otherwise save only what you already learned "
         "while doing the task and that took real effort to find: gotchas, where a system lives "
         "and its key functions. Never read or search more just to have something to save.",
         "After a small change, run the quickest check that covers it (test.quick if saved), not "

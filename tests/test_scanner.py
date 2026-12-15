@@ -33,6 +33,20 @@ def test_npm_test_has_no_run(tmp_path: Path):
     assert facts_of(tmp_path)["test.command"] == "npm test (jest)"
 
 
+def test_node_check_deploy_and_quick_scripts(tmp_path: Path):
+    (tmp_path / "package.json").write_text(json.dumps({"scripts": {
+        "check": "node tools/run_checks.js", "deploy": "git push", "test:unit": "jest unit"}}))
+    f = facts_of(tmp_path)
+    assert f["test.check"] == "npm run check (node tools/run_checks.js)"
+    assert f["deploy.command"] == "npm run deploy (git push)"
+    assert f["test.quick"] == "npm run test:unit (jest unit)"
+
+
+def test_no_quick_check_is_invented(tmp_path: Path):
+    (tmp_path / "package.json").write_text('{"scripts": {"check": "node c.js"}}')
+    assert "test.quick" not in facts_of(tmp_path)
+
+
 def test_python_project(tmp_path: Path):
     (tmp_path / "pyproject.toml").write_text(
         '[project]\nname = "g"\nrequires-python = ">=3.11"\ndependencies = ["pygame>=2"]\n'

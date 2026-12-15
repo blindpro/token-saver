@@ -5,3 +5,6 @@ __pycache__/
 .pytest_cache/
 dist/
 *.egg-info/
+
+# Live results from private projects: they quote the project's code.
+tests/live/results/private/

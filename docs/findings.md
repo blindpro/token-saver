@@ -1,5 +1,7 @@
 # Findings from live tests
 
+Raw results for runs 4 to 8 are not published, because they quote code from private games. The scores are all here.
+
 ## Run 1: 2026-12-12, dungeon game, Sonnet
 
 Raw numbers are in tests/live/results/20261212-112159.md. Three sessions per condition, one run only, so the numbers are noisy.
@@ -98,7 +100,7 @@ Sessions 1 to 3 (learning): 0.244 without, 0.281 with. Sessions 4 to 6 (using wh
 
 ## Run 4: 2026-12-12, War from the Future (a real NVGT game), six sessions, Sonnet
 
-Raw numbers are in tests/live/results/20261212-115113.md. The project is about 38,000 lines of NVGT code (client and server), copied without sounds and binaries. There are no automated tests, so correctness was judged by reading the answers: all twelve were sensible, and the code changes in both runs were small and in the right places.
+Raw numbers are in tests/live/results/private/20261212-115113.md. The project is about 38,000 lines of NVGT code (client and server), copied without sounds and binaries. There are no automated tests, so correctness was judged by reading the answers: all twelve were sensible, and the code changes in both runs were small and in the right places.
 
 Totals across the six sessions:
 
@@ -131,7 +133,7 @@ Per session, in dollars, without then with:
 
 ## Run 5: 2026-12-12, War from the Future, two repeats, new saving guidance
 
-Raw numbers are in tests/live/results/20261212-115912.md and 20261212-120230.md. Same six tasks as run 4. Changes since run 4: save only what was already learned, never read more to save, and system summaries name key functions.
+Raw numbers are in tests/live/results/private/20261212-115912.md and 20261212-120230.md. Same six tasks as run 4. Changes since run 4: save only what was already learned, never read more to save, and system summaries name key functions.
 
 Dollars per six-session series:
 
@@ -195,7 +197,9 @@ Across the real project, Token Saver now saves roughly 5 to 10 percent per serie
 
 ## Run 7: 2026-12-12, Blind Arena Tournament
 
-Raw numbers are in tests/live/results/20261212-234321.md. The earlier attempt, 20261212-132538, is not usable: five of the six with sessions hit the usage limit and cost nothing. The report now marks failed sessions and says when totals are not comparable.
+Correction, 2026-12-14: this comparison is not valid. The Token Saver hook had been installed for all projects earlier that day, so the without sessions ran it too and saved 10 facts of their own. See run 8.
+
+Raw numbers are in tests/live/results/private/20261212-234321.md. The earlier attempt, 20261212-132538, is not usable: five of the six with sessions hit the usage limit and cost nothing. The report now marks failed sessions and says when totals are not comparable.
 
 - Without Token Saver: 0.835 dollars, 61 turns.
 - With Token Saver: 0.804 dollars, 42 turns.
@@ -224,3 +228,26 @@ About 4 percent cheaper, with a third fewer turns. Per session, without then wit
 3. Claude is told to use find only when a listed system or fact could cover the question. The overview now says when no systems are saved yet.
 4. A system's files no longer count as separate facts in the overview, and the live report shows them on the system's line.
 5. Claude is told to save the fastest check for a small change as test.quick and to run that after small changes, keeping the full checks for when the user asks or before a deploy.
+
+## Run 8: 2026-12-14, Blind Arena Tournament, first valid comparison
+
+Raw numbers are in tests/live/results/private/20261214-203658.md. The runner now leaves out the user's own settings in both conditions, and stops if a Token Saver database appears in the without copy. One run only.
+
+- Without Token Saver: 0.862 dollars, 1,415,758 tokens, 62 turns.
+- With Token Saver: 0.693 dollars, 1,034,666 tokens, 48 turns.
+
+About 20 percent cheaper. Per session, without then with:
+
+1. How matchmaking works: 0.196 then 0.143. Nothing had been learned yet, so most of this gap is probably noise.
+2. How to run checks and deploy: 0.078 then 0.042. The with answer left out the quick check option.
+3. Where weapon damage is calculated: 0.078 then 0.090. No damage note was saved.
+4. Log players joining a match: 0.150 then 0.118.
+5. How parties work: 0.140 then 0.108.
+6. Party size limit 5: 0.219 then 0.193, and 230 seconds then 32. The with session ran one targeted check; the without session ran the full checks. They also made different changes: without raised MAX_PLAYERS for matches too, with added a separate MAX_PARTY.
+
+One saved fact was poor: test.quick was stored as a syntax check only, although the project has npm run check -- --quick and targeted checks such as tools/check_parties.js.
+
+## Changes after run 8, not yet measured
+
+1. The scanner picks up check and deploy scripts from package.json, and a quick check if the project names one.
+2. Claude is told that test.quick must test behaviour, to prefer the project's own quick check, and never to save a syntax-only check.

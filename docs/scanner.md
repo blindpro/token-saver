@@ -14,7 +14,7 @@ Python:
 - manage.py suggests Django. A FastAPI or Flask import in the main module suggests those.
 
 Node and JavaScript:
-- package.json: name, scripts (build, test, dev, start, lint), main framework from dependencies (react, next, vue, express and so on), and the engines field.
+- package.json: name, scripts (build, test, dev, start, lint, check, deploy, and a quick check such as test:quick or test:unit), main framework from dependencies (react, next, vue, express and so on), and the engines field.
 - Lockfile type tells the package manager: package-lock.json for npm, pnpm-lock.yaml for pnpm, yarn.lock for yarn, bun.lockb for bun.
 - tsconfig.json means TypeScript.
 

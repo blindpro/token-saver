@@ -2,6 +2,8 @@
 
 Token Saver gives Claude a small, local "project memory" so it does not have to rediscover the same facts about a project at the start of every session.
 
+**Token Saver is still being tested.** Early results are encouraging but not proven, and help is very welcome: please run the tests on your own setup and send a pull request with anything that improves it. See "Help test it" below.
+
 ## The problem
 
 When a new Claude Code session starts in a project, Claude usually spends a lot of tokens on overhead before doing the actual task:
@@ -43,6 +45,8 @@ Read them in this order:
 
 Built so far: the knowledge store, the scanner, the session start hook, the token-saver command line tool, systems (feature areas with their files and a summary), and the MCP server. Live tests are in tests/live, with results in docs/findings.md.
 
+Results so far come from a small number of runs on a few projects. On the two small example games it ranged from costing more to saving about 13 percent. On one larger game it saved about 8 percent on average, and in a single run on another it saved about 20 percent. Runs vary a lot, so more testing is needed.
+
 ## Setup
 
 1. Create a virtual environment in this folder: python -m venv .venv
@@ -59,9 +63,9 @@ Built so far: the knowledge store, the scanner, the session start hook, the toke
        "hooks": {"SessionStart": [{"hooks": [{"type": "command",
          "command": "\"<path to this folder>/.venv/Scripts/python.exe\" -m token_saver.hook"}]}]}
 
-## Installed on this computer
+To turn it off, remove the hook from that settings file and run: claude mcp remove --scope user token-saver
 
-As of 2026-12-12, Token Saver is set up for all projects on this computer: the MCP server is registered with claude mcp add at user scope, and the session start hook is in the settings.json file in the .claude folder of the home folder. Both run this folder's .venv Python, so keep the virtual environment in place. To turn it off, remove the hook from that settings file and run: claude mcp remove --scope user token-saver
+These paths are for Windows. On Mac or Linux, use .venv/bin/python instead of .venv/Scripts/python.exe.
 
 ## Command line
 
@@ -73,3 +77,28 @@ The hook tells Claude about these, and you can use them yourself too. Run them f
 - token-saver system NAME "SUMMARY" FILES
 - token-saver verify ID confirmed or wrong
 - token-saver scan
+
+## Help test it
+
+Test reports, bug fixes and improvements are all welcome, including results where Token Saver made things worse.
+
+1. Fork this repository and follow the setup steps above.
+2. Run the unit tests. They are free and take a few seconds: .venv/Scripts/python -m pytest
+3. Run a live comparison, if you can. It runs the same tasks in Claude Code with and without Token Saver, on copies of an example game:
+
+       .venv/Scripts/python tests/live/run_live.py --game arena-long --workdir <an empty scratch folder>
+
+   This uses your own Claude usage or credit. Add --repeats 3 for a more reliable result. Each session is capped at 1 dollar by default, which you can change with --budget.
+
+4. Open a pull request with your change, what you tested, and the report from tests/live/results.
+
+The games dungeon, arena and arena-long are included. The series named wftf, bat and bat-revisit use private games, so they only run on the author's computer. To test a project of your own, add a series for it in tests/live/run_live.py.
+
+Before sharing results, read them through: they include parts of Claude's answers about the project, and your local folder paths. Results for series with a "source" folder go to tests/live/results/private, which git ignores.
+
+Most useful right now:
+
+- Repeat runs, to separate real savings from luck.
+- Runs on larger projects and in languages other than JavaScript, Python and NVGT.
+- Runs on Mac and Linux.
+- Checks that answers are as good with Token Saver as without it, not only cheaper.

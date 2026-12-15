@@ -116,6 +116,11 @@ def test_overview_says_when_no_systems(conn, tmp_path: Path):
     assert "none saved yet" in render.overview(conn, tmp_path)
 
 
+def test_hook_rules_out_syntax_only_quick_checks():
+    from token_saver import hook
+    assert "Never save a syntax-only check" in hook.usage("token-saver")
+
+
 def test_hook_mentions_project_claude_md(tmp_path: Path, monkeypatch):
     from token_saver import hook
     (tmp_path / "pyproject.toml").write_text("[project]\nname = 'x'\n")

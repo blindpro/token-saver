@@ -168,7 +168,13 @@ def detect_node(root: Path) -> list[Found]:
     scripts = pkg.get("scripts", {})
     run = "npm run" if pm == "npm" else pm
     mapping = [("build", "build", "command"), ("test", "test", "command"),
-               ("dev", "run", "dev"), ("start", "run", "start"), ("lint", "build", "lint")]
+               ("dev", "run", "dev"), ("start", "run", "start"), ("lint", "build", "lint"),
+               ("check", "test", "check"), ("deploy", "deploy", "command")]
+    # The project's own quick check, if it names one: the first match wins.
+    quick = next((s for s in ("test:quick", "check:quick", "test:fast", "check:fast", "test:unit")
+                  if s in scripts), None)
+    if quick:
+        mapping.append((quick, "test", "quick"))
     for script, category, key in mapping:
         if script in scripts:
             cmd = f"{pm} test" if script == "test" and pm == "npm" else f"{run} {script}"
