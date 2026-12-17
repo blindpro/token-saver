@@ -451,20 +451,39 @@ def get_system(conn: sqlite3.Connection, name: str, root: str | Path | None = No
     return System(row["name"], row["summary"], files, missing, other)
 
 
+FILLER = {"the", "system", "how", "does", "do", "work", "works", "and", "of", "where", "which", "what",
+          "when", "why", "is", "are", "in", "to", "it", "for", "with", "on", "an", "file", "function",
+          "name", "names", "this", "that", "from"}
+
+
 def find_entities(conn: sqlite3.Connection, text: str, limit: int = 3) -> list[str]:
     """Names of non-project entities whose name or summary match the words, best first."""
     words = [w for w in re.findall(r"\w+", text.lower()) if len(w) > 1]
-    words = [w for w in words if w not in {"the", "system", "how", "does", "work", "works", "and", "of"}] or words
+    words = [w for w in words if w not in FILLER] or words
     if not words:
         return []
     rows = conn.execute(
-        "SELECT name, lower(name) AS n, lower(COALESCE(summary, '')) AS s FROM entities WHERE kind != 'project'"
+        "SELECT name, lower(name) AS n, lower(COALESCE(summary, '')) || ' ' || lower(COALESCE("
+        "(SELECT group_concat(f.value, ' ') FROM facts f WHERE f.entity_id = e.id AND f.category = 'location'),"
+        " '')) AS s FROM entities e WHERE kind != 'project'"
     ).fetchall()
+
+    def match(w: str, n: str, s: str) -> int:
+        return 3 if w == n else 2 if w in n else 1 if w in s else 0
+
+    def stem_match(w: str, n: str, s: str) -> int:
+        return 1 if len(w) >= 5 and (w[:5] in n or w[:5] in s) else 0
+
     scored = []
-    for r in rows:
-        score = sum(3 if w == r["n"] else 2 if w in r["n"] else 1 if w in r["s"] else 0 for w in words)
-        if score:
-            scored.append((-score, r["name"]))
+    # Exact words first. Only when nothing matches, try the first five letters,
+    # so "bundler" still finds a system whose file is bundling.cpp.
+    for scorer in (match, stem_match):
+        for r in rows:
+            score = sum(scorer(w, r["n"], r["s"]) for w in words)
+            if score:
+                scored.append((-score, r["name"]))
+        if scored:
+            break
     return [name for _, name in sorted(scored)[:limit]]
 
 

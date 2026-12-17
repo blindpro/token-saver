@@ -48,7 +48,9 @@ def usage(cmd: str, has_claude_md: bool = False) -> str:
         "or py_compile, as test.quick, nor one that takes more than about a minute: save a slow "
         "one as test.full instead. If you know nothing better, save no test.quick. Otherwise save only what you already learned "
         "while doing the task and that took real effort to find: gotchas, where a system lives "
-        "and its key functions. Never read or search more just to have something to save.",
+        "and its key functions. Never read or search more just to have something to save. "
+        "Save in the same turn as your last other tool calls, before you write your answer, "
+        "never after it: your final message must be the answer itself.",
         "After a small change, run the quickest check that covers it (test.quick if saved), not "
         "the full checks, unless the user asks for them or is about to deploy.",
     ]

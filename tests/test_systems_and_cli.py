@@ -120,6 +120,7 @@ def test_hook_rules_out_syntax_only_quick_checks():
     from token_saver import hook
     assert "Never save a syntax-only check" in hook.usage("token-saver")
     assert "more than about a minute" in hook.usage("token-saver")
+    assert "never after it" in hook.usage("token-saver")
 
 
 def test_hook_mentions_project_claude_md(tmp_path: Path, monkeypatch):
@@ -129,3 +130,30 @@ def test_hook_mentions_project_claude_md(tmp_path: Path, monkeypatch):
     assert "own CLAUDE.md" not in hook.session_context(tmp_path)
     (tmp_path / "CLAUDE.md").write_text("Run make.\n")
     assert "own CLAUDE.md" in hook.session_context(tmp_path)
+
+
+def test_cpp_method_defined_outside_its_class(tmp_path: Path):
+    from token_saver import symbols
+    (tmp_path / "pack.cpp").write_text("#include <x>\nbool pack::open_file(const std::string& f) {\n}\n")
+    assert symbols.find_definitions(tmp_path, ["pack.cpp"], ["open_file"]) == [("open_file", "pack.cpp", 2)]
+
+
+def test_lookup_points_at_functions_the_summary_did_not_name(conn, tmp_path: Path):
+    (tmp_path / "bundling.cpp").write_text(
+        "class bundler {\n"
+        "\tvoid prepare(const Path& p) {\n\t}\n"
+        "\tvoid copy_shared_libraries(const Path& libpath) {\n\t}\n"
+        "\tvoid finalize() {\n\t\tcopy_shared_libraries(Path(\"lib\"));\n\t}\n"
+        "};\n")
+    store.set_system(conn, "compile executable", "prepare and finalize in bundling.cpp build the game.",
+                     ["bundling.cpp"], tmp_path)
+    out = render.lookup(conn, tmp_path, query="compile executable copy libraries")
+    assert "other functions matching your words (current): copy_shared_libraries bundling.cpp:4" in out
+    assert "finalize bundling.cpp" not in out.split("other functions")[1]
+
+
+def test_find_matches_word_stems_and_file_names(conn, tmp_path: Path):
+    store.set_system(conn, "compile executable", "CompileExecutable writes bytecode to a stub.",
+                     ["src/bundling.cpp"], tmp_path)
+    store.set_system(conn, "audio", "Plays sounds.", ["src/sound.cpp"], tmp_path)
+    assert store.find_entities(conn, "bundler libraries") == ["compile executable"]

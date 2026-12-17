@@ -22,7 +22,9 @@ When a user asks about the match system, Claude normally lists folders and searc
 
        token-saver find match system
 
-   The answer shows the summary, the files, and any facts recorded about that system. Matching uses the system's name and summary, and skips filler words like "how", "does" and "system".
+   The answer shows the summary, the files, and any facts recorded about that system. Matching uses the system's name, summary and file paths, and skips filler words like "how", "where", "does" and "system". When no system matches a word exactly, words of five letters or more are matched on their first five letters, so "bundler" finds a system whose file is bundling.cpp.
+
+   For each function the summary names, the answer gives the line where it starts now, read from the files at lookup time. It also lists up to five other functions defined in the system's files whose names share words with the search, best match first, because a summary cannot name every function. Words that already appear in the system's name, summary or files only picked the system, so the functions are matched on the other words, needing two of them when there are two or more. When every word is already in the system, no extra functions are listed. A search for "bundler copy libraries" finds copy_shared_libraries even when the summary only names the bundler's main steps. Word matching compares the first five letters, so "bundler" matches "bundle". C++ methods defined outside their class, such as pack::open, are found too.
 
 ## Staleness for systems
 

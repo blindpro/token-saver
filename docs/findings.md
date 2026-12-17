@@ -335,3 +335,31 @@ Two scanner problems showed in what was stored:
 1. The readme summary skips markdown headings at the start of a paragraph and link-only lines. On super-nvgt it now reads "NVGT is a cross-platform audio game development engine...".
 2. The docs list leaves out license, third-party and changelog files.
 3. The live runner stops with a plain message when Windows path lengths break the project copy, and the readme says to use a short scratch folder on Windows.
+
+## Run 12: 2026-12-17, super-nvgt again, after saving before answering and function-level find
+
+The same series as run 11, after two changes: Claude is told to save before writing its answer, never after it, and find lists other functions in a system's files whose names match the search. Function tracking also now finds C++ methods defined outside their class, such as pack::open, which it had missed. One run.
+
+- Without Token Saver: 1.045 dollars, 1,311,469 tokens, 63 turns.
+- With Token Saver: 0.959 dollars, 1,473,111 tokens, 49 turns.
+
+About 8 percent cheaper, against about even in run 11. The without total moved from 0.957 to 1.045 between runs with nothing changed on that side, so single runs are still noisy. Per session, without then with:
+
+1. How sound_pool positions and cleans up sounds: 0.159 then 0.129.
+2. How to build and run the tests: 0.043 then 0.048.
+3. How compiling to an executable works: 0.135 then 0.134.
+4. Menu edge sound on a failed letter search: 0.233 then 0.275. Both made the same change, with docs and change logs. This time the with session saved a menu system.
+5. Where sound_pool updates positions: 0.085 then 0.050, answered from the stored system again.
+6. How pack files are opened and read: 0.178 then 0.114.
+7. Where the bundler picks the libraries to copy: 0.076 then 0.083. Still no gain.
+8. How the menu handles first letter navigation: 0.136 then 0.126, from the menu system saved in session 4.
+
+Every answer was complete in its final message, and the answers were equally good.
+
+Session 7 showed why function-level find did not help yet: it only works once a system is found, and a search for "bundler libraries" found no system. Systems were matched on exact words in their name and summary, and the compile system says bundling.cpp, not bundler.
+
+## Changes after run 12, not yet measured
+
+1. Systems are also matched on their file paths, and when no system matches a word exactly, on its first five letters. "bundler libraries" now finds the compile system.
+2. Function matching ignores search words that only picked the system, and lists nothing extra when every word is already in the system. "bundler libraries" now lists copy_shared_libraries first.
+3. More filler words, such as "where", "which" and "file", are left out of the search.

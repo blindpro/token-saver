@@ -93,16 +93,24 @@ def overview(conn: sqlite3.Connection, root) -> str:
     return "\n".join(lines)
 
 
-def system_block(system: store.System, root=None) -> str:
+def system_block(system: store.System, root=None, query: str | None = None) -> str:
     lines = [f"system {system.name}: {system.summary or '(no summary)'}"]
     if system.files:
         files = [f + (" (MISSING)" if f in system.missing else "") for f in system.files]
         lines.append("  files: " + ", ".join(files))
+    defs = []
     if root is not None and system.files and system.summary:
         defs = symbols.find_definitions(root, system.files, symbols.candidate_names(system.summary))
         if defs:
             lines.append("  functions start at (current): "
                          + ", ".join(f"{n} {f}:{line}" for n, f, line in defs))
+    if root is not None and system.files and query:
+        more = symbols.matching_definitions(
+            root, system.files, query, skip={n for n, _, _ in defs},
+            system_text=" ".join([system.name, system.summary or "", *system.files]))
+        if more:
+            lines.append("  other functions matching your words (current): "
+                         + ", ".join(f"{n} {f}:{line}" for n, f, line in more))
     lines.extend("  " + fact_line(f) for f in system.facts)
     return "\n".join(lines)
 
@@ -115,7 +123,7 @@ def lookup(conn: sqlite3.Connection, root, *, category=None, entity=None, query=
     for name in names:
         system = store.get_system(conn, name, root)
         if system and (system.summary or system.files or system.facts):
-            blocks.append(system_block(system, root))
+            blocks.append(system_block(system, root, query))
             shown_systems.add(system.name)
     facts = store.find_facts(conn, category=category, entity=entity, query=query, limit=limit, root=root)
     facts = [f for f in facts if f.entity not in shown_systems]
