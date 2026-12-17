@@ -153,3 +153,11 @@ def test_home_folder_is_never_a_project(monkeypatch, tmp_path: Path):
     (tmp_path / "package.json").write_text("{}")
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
     assert not scanner.is_project(tmp_path)
+
+
+def test_plain_text_readme_skips_notice_and_title(tmp_path: Path):
+    (tmp_path / "readme.txt").write_text(
+        "AI-generated code notice: This project's code was written with AI coding tools.\n\n"
+        "Order Up\nAn audio cooking rush for screen reader users. Keyboard only.\n\nTo play, run it.\n")
+    f = facts_of(tmp_path)
+    assert f["overview.summary"] == "An audio cooking rush for screen reader users. Keyboard only."

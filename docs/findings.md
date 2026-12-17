@@ -271,3 +271,36 @@ About 27 percent cheaper. Mean of runs 8 and 9: 0.840 without, 0.645 with, about
 About half of the saving came from sessions 2 and 4, where the answer was worse. No test.quick fact was saved: the bad one did not return, but no good one replaced it.
 
 Fixed after run 9, not yet measured: the scanner leaves out the deploy script when the project's CLAUDE.md mentions deploying, removes one saved by an earlier scan, and otherwise labels it as not replacing the project's own deploy steps.
+
+## Run 10: 2026-12-17, Order Up, an outside tester's game
+
+A community test on Windows, on Order Up, a private NVGT audio cooking game of about 8,700 lines with its docs in a docs folder and no CLAUDE.md. The series is order-up in tests/live/run_live.py. It has eight sessions, and later ones return to earlier topics. Sonnet, one run, no pass check, because the game's full logic test takes about seven minutes. Raw results stay private, because they quote the game's code.
+
+Session 3 asked for a small change, and in both conditions Claude ran the seven-minute logic test and hit the 15-minute session limit. Before this run, that would have stopped the runner and lost the whole series. The runner now records a timed-out session as failed and carries on, and the limit can be set with --timeout. The without session left no cost, so totals leave session 3 out of both conditions:
+
+- Without Token Saver: 0.519 dollars over seven sessions.
+- With Token Saver: 0.684 dollars over seven sessions.
+
+About 32 percent more expensive. Per session, without then with:
+
+1. How serving, payment and tips work: 0.120 then 0.197. The learning session: it saved a good serving and payment system.
+2. How to compile and run the tests: 0.058 then 0.055.
+3. Customers wait 10 percent longer: timed out in both. Both made the same one-line change.
+4. How combos are detected and paid: 0.083 then 0.051.
+5. How weather changes orders: 0.071 then 0.093. It saved a weather system.
+6. Combo bonus pays 2 more coins: 0.079 then 0.147, and 11 seconds then 427. Both made the same one-line change. The with session had test.quick saved as the full seven-minute logic test, was told to run test.quick after a small change, and spent eight Bash calls splitting the test into parallel copies to finish it. The without session did not run the tests.
+7. How endless mode decides the game is over: 0.051 then 0.095. The with session saved a system after answering, and its final message was only "I also saved a short note", so in claude -p output the answer itself was lost.
+8. Where tips are calculated: 0.057 then 0.046, the only revisit where the stored serving system clearly helped. The answers were equally good.
+
+The answers to sessions 1, 2, 4, 5 and 8 were equally good in both conditions.
+
+Two problems in what was stored:
+
+1. The overview summary was the readme's opening line, "AI-generated code notice: ...". The readme is a plain-text readme.txt, which the markdown rules did not cover.
+2. test.quick was the full logic test, which takes about seven minutes, and a saved gotcha said it takes "over 110 seconds".
+
+## Changes after run 10, not yet measured
+
+1. The scanner skips notice lines, such as AI-generated, copyright or license notices, and a plain-text title line when it picks the readme summary.
+2. Claude is told never to save a command that takes more than about a minute as test.quick, and to save a slow one as test.full instead.
+3. Not yet addressed: saving a fact after answering can push the answer out of the final message, as in session 7.
