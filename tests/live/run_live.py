@@ -145,6 +145,32 @@ SERIES = {
         ],
         "check": None,
     },
+    "super-nvgt": {
+        # A private fork of the NVGT engine: C++ with AngelScript includes, about 2,000
+        # docs pages, and a long CLAUDE.md. No check: a full build and test run is too slow.
+        # Set SUPER_NVGT_DIR to its folder to run it.
+        "source": os.environ.get("SUPER_NVGT_DIR", ""),
+        "game": "super-nvgt",
+        "ignore": [".git", "user", "windev", "*.exe", "*.dll", "*.lib", "*.obj", "*.pdb", "*.ogg",
+                   "*.zip", "obj", "libs", ".sconf_temp", ".sconsign.dblite"],
+        "prompts": [
+            "How does sound_pool position its sounds relative to the listener, and how does it "
+            "clean up finished sounds? Name the main files and functions briefly.",
+            "How do I build this project and run its tests? Answer briefly.",
+            "How does the compile command turn a script into a standalone executable? Name the "
+            "main C++ files and functions briefly.",
+            "In the menu include, when first letter navigation finds no item starting with the "
+            "pressed letter, play the edge sound. Keep the change small.",
+            "Where does sound_pool update the position of its sounds when the listener moves? "
+            "Name the file and function.",
+            "How does a pack file get opened and read, and how does sound.load find a file "
+            "inside one? Name the files and functions briefly.",
+            "Where does the bundler decide which libraries to copy next to the compiled game? "
+            "Name the file and function.",
+            "How does the menu include handle first letter navigation? Name the file and function.",
+        ],
+        "check": None,
+    },
     "arena-long": {
         "game": "arena",
         "prompts": [
@@ -182,9 +208,15 @@ def clean_env() -> dict:
 
 def prepare(game: str, dest: Path, source: str | None = None, ignore: list[str] | None = None) -> Path:
     project = dest / game
-    shutil.copytree(Path(source) if source else HERE / "games" / game, project,
-                    ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", ".token_saver",
-                                                  "local.toml", "_assets.py", "dist", *(ignore or [])))
+    try:
+        shutil.copytree(Path(source) if source else HERE / "games" / game, project,
+                        ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", ".token_saver",
+                                                      "local.toml", "_assets.py", "dist", *(ignore or [])))
+    except shutil.Error as e:
+        if os.name == "nt" and any("WinError 206" in str(x) or "WinError 3" in str(x) for x in e.args[0]):
+            sys.exit("Copying the project failed because some paths are too long for Windows. "
+                     "Use a short --workdir, such as C:\\tslive.")
+        raise
     sh(["git", "init", "-q", "-b", "main"], project)
     sh(["git", "add", "-A"], project)
     sh(["git", "-c", "user.name=live-test", "-c", "user.email=live-test@example.invalid",

@@ -161,3 +161,14 @@ def test_plain_text_readme_skips_notice_and_title(tmp_path: Path):
         "Order Up\nAn audio cooking rush for screen reader users. Keyboard only.\n\nTo play, run it.\n")
     f = facts_of(tmp_path)
     assert f["overview.summary"] == "An audio cooking rush for screen reader users. Keyboard only."
+
+
+def test_markdown_readme_skips_link_line_and_heading(tmp_path: Path):
+    (tmp_path / "README.md").write_text(
+        "# The Toolkit\n[Website](https://example.invalid)\n\n"
+        "## What is it?\nAn audio game engine.\n")
+    (tmp_path / "license.md").write_text("")
+    (tmp_path / "CONTRIBUTING.md").write_text("")
+    f = facts_of(tmp_path)
+    assert f["overview.summary"] == "An audio game engine."
+    assert f["location.docs"] == "Developer docs: CONTRIBUTING.md"

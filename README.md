@@ -88,6 +88,8 @@ Test reports, bug fixes and improvements are all welcome, including results wher
 
        .venv/Scripts/python tests/live/run_live.py --game arena-long --workdir <an empty scratch folder>
 
+   On Windows, keep the scratch folder's path short, such as C:\tslive: projects with deep folders can otherwise go past the Windows path length limit.
+
    This uses your own Claude usage or credit. Add --repeats 3 for a more reliable result. Each session is capped at 1 dollar by default, which you can change with --budget.
 
 4. Open a pull request with your change, what you tested, and the report from tests/live/results.

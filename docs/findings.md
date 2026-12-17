@@ -304,3 +304,34 @@ Two problems in what was stored:
 1. The scanner skips notice lines, such as AI-generated, copyright or license notices, and a plain-text title line when it picks the readme summary.
 2. Claude is told never to save a command that takes more than about a minute as test.quick, and to save a slow one as test.full instead.
 3. Not yet addressed: saving a fact after answering can push the answer out of the final message, as in session 7.
+
+## Run 11: 2026-12-17, super-nvgt, a private engine fork
+
+A second community test, on a private fork of the NVGT engine: C++ with AngelScript includes, about 2,000 docs pages and a long CLAUDE.md. The series is super-nvgt. It has eight sessions; sessions 5, 7 and 8 return to topics from sessions 1, 3 and 4. Sonnet, one run, no pass check, because a full build and test run is too slow. It ran after the run 10 changes. Raw results stay private.
+
+- Without Token Saver: 0.957 dollars, 1,179,018 tokens, 39 turns.
+- With Token Saver: 0.966 dollars, 1,488,600 tokens, 58 turns.
+
+About even. Per session, without then with:
+
+1. How sound_pool positions and cleans up sounds: 0.125 then 0.148. It saved a good sound_pool system.
+2. How to build and run the tests: 0.042 then 0.046. Both answered from CLAUDE.md with no tool calls.
+3. How compiling to an executable works: 0.107 then 0.136. It saved a compile system naming bundling.cpp.
+4. Menu plays the edge sound when a typed letter matches nothing: 0.267 then 0.236. Both made nearly the same change in the same two includes, and updated the docs page and both change logs as CLAUDE.md asks. No system was saved for menus.
+5. Where sound_pool updates positions when the listener moves: 0.069 then 0.050. The stored system answered it.
+6. How pack files are opened and read: 0.164 then 0.154. It saved a pack system.
+7. Where the bundler picks the libraries to copy: 0.080 then 0.087. The compile system named bundling.cpp but not copy_shared_libraries, so Claude searched anyway.
+8. How the menu handles first letter navigation: 0.104 then 0.109. Nothing had been saved from session 4, so this revisit could not gain.
+
+The answers were equally good in every session. Session 5 is the only clear win from a stored system. Revisits gain only when the earlier session saved the exact function asked about. The with condition took 19 more turns at about the same cost: Token Saver's lookups and saves were cheap turns, but they did not replace enough reading.
+
+Two scanner problems showed in what was stored:
+
+1. The overview summary was "[Website](https://nvgt.dev)". The fix for run 10 dropped the readme's title line, which exposed the link line under it. Before that fix, the whole paragraph was skipped as a heading.
+2. The docs list included license.md and a third-party license file, and stopped at 12 files from doc/src, the published manual, rather than the planning docs.
+
+## Changes after run 11, not yet measured
+
+1. The readme summary skips markdown headings at the start of a paragraph and link-only lines. On super-nvgt it now reads "NVGT is a cross-platform audio game development engine...".
+2. The docs list leaves out license, third-party and changelog files.
+3. The live runner stops with a plain message when Windows path lengths break the project copy, and the readme says to use a short scratch folder on Windows.
