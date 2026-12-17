@@ -88,11 +88,13 @@ Test reports, bug fixes and improvements are all welcome, including results wher
 
        .venv/Scripts/python tests/live/run_live.py --game arena-long --workdir <an empty scratch folder>
 
+   On Windows, keep the scratch folder's path short, such as C:\tslive: projects with deep folders can otherwise go past the Windows path length limit.
+
    This uses your own Claude usage or credit. Add --repeats 3 for a more reliable result. Each session is capped at 1 dollar by default, which you can change with --budget.
 
 4. Open a pull request with your change, what you tested, and the report from tests/live/results.
 
-The games dungeon, arena and arena-long are included. The series named wftf, bat and bat-revisit use private games, so they only run on the author's computer. To test a project of your own, add a series for it in tests/live/run_live.py.
+The games dungeon, arena and arena-long are included. The series named wftf, bat and bat-revisit use private games, so they only run on the author's computer. The order-up series uses another private game, and runs only when the ORDER_UP_DIR environment variable names its folder. To test a project of your own, add a series for it in tests/live/run_live.py.
 
 Before sharing results, read them through: they include parts of Claude's answers about the project, and your local folder paths. Results for series with a "source" folder go to tests/live/results/private, which git ignores.
 

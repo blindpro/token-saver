@@ -271,3 +271,95 @@ About 27 percent cheaper. Mean of runs 8 and 9: 0.840 without, 0.645 with, about
 About half of the saving came from sessions 2 and 4, where the answer was worse. No test.quick fact was saved: the bad one did not return, but no good one replaced it.
 
 Fixed after run 9, not yet measured: the scanner leaves out the deploy script when the project's CLAUDE.md mentions deploying, removes one saved by an earlier scan, and otherwise labels it as not replacing the project's own deploy steps.
+
+## Run 10: 2026-12-17, Order Up, an outside tester's game
+
+A community test on Windows, on Order Up, a private NVGT audio cooking game of about 8,700 lines with its docs in a docs folder and no CLAUDE.md. The series is order-up in tests/live/run_live.py. It has eight sessions, and later ones return to earlier topics. Sonnet, one run, no pass check, because the game's full logic test takes about seven minutes. Raw results stay private, because they quote the game's code.
+
+Session 3 asked for a small change, and in both conditions Claude ran the seven-minute logic test and hit the 15-minute session limit. Before this run, that would have stopped the runner and lost the whole series. The runner now records a timed-out session as failed and carries on, and the limit can be set with --timeout. The without session left no cost, so totals leave session 3 out of both conditions:
+
+- Without Token Saver: 0.519 dollars over seven sessions.
+- With Token Saver: 0.684 dollars over seven sessions.
+
+About 32 percent more expensive. Per session, without then with:
+
+1. How serving, payment and tips work: 0.120 then 0.197. The learning session: it saved a good serving and payment system.
+2. How to compile and run the tests: 0.058 then 0.055.
+3. Customers wait 10 percent longer: timed out in both. Both made the same one-line change.
+4. How combos are detected and paid: 0.083 then 0.051.
+5. How weather changes orders: 0.071 then 0.093. It saved a weather system.
+6. Combo bonus pays 2 more coins: 0.079 then 0.147, and 11 seconds then 427. Both made the same one-line change. The with session had test.quick saved as the full seven-minute logic test, was told to run test.quick after a small change, and spent eight Bash calls splitting the test into parallel copies to finish it. The without session did not run the tests.
+7. How endless mode decides the game is over: 0.051 then 0.095. The with session saved a system after answering, and its final message was only "I also saved a short note", so in claude -p output the answer itself was lost.
+8. Where tips are calculated: 0.057 then 0.046, the only revisit where the stored serving system clearly helped. The answers were equally good.
+
+The answers to sessions 1, 2, 4, 5 and 8 were equally good in both conditions.
+
+Two problems in what was stored:
+
+1. The overview summary was the readme's opening line, "AI-generated code notice: ...". The readme is a plain-text readme.txt, which the markdown rules did not cover.
+2. test.quick was the full logic test, which takes about seven minutes, and a saved gotcha said it takes "over 110 seconds".
+
+## Changes after run 10, not yet measured
+
+1. The scanner skips notice lines, such as AI-generated, copyright or license notices, and a plain-text title line when it picks the readme summary.
+2. Claude is told never to save a command that takes more than about a minute as test.quick, and to save a slow one as test.full instead.
+3. Not yet addressed: saving a fact after answering can push the answer out of the final message, as in session 7.
+
+## Run 11: 2026-12-17, super-nvgt, a private engine fork
+
+A second community test, on a private fork of the NVGT engine: C++ with AngelScript includes, about 2,000 docs pages and a long CLAUDE.md. The series is super-nvgt. It has eight sessions; sessions 5, 7 and 8 return to topics from sessions 1, 3 and 4. Sonnet, one run, no pass check, because a full build and test run is too slow. It ran after the run 10 changes. Raw results stay private.
+
+- Without Token Saver: 0.957 dollars, 1,179,018 tokens, 39 turns.
+- With Token Saver: 0.966 dollars, 1,488,600 tokens, 58 turns.
+
+About even. Per session, without then with:
+
+1. How sound_pool positions and cleans up sounds: 0.125 then 0.148. It saved a good sound_pool system.
+2. How to build and run the tests: 0.042 then 0.046. Both answered from CLAUDE.md with no tool calls.
+3. How compiling to an executable works: 0.107 then 0.136. It saved a compile system naming bundling.cpp.
+4. Menu plays the edge sound when a typed letter matches nothing: 0.267 then 0.236. Both made nearly the same change in the same two includes, and updated the docs page and both change logs as CLAUDE.md asks. No system was saved for menus.
+5. Where sound_pool updates positions when the listener moves: 0.069 then 0.050. The stored system answered it.
+6. How pack files are opened and read: 0.164 then 0.154. It saved a pack system.
+7. Where the bundler picks the libraries to copy: 0.080 then 0.087. The compile system named bundling.cpp but not copy_shared_libraries, so Claude searched anyway.
+8. How the menu handles first letter navigation: 0.104 then 0.109. Nothing had been saved from session 4, so this revisit could not gain.
+
+The answers were equally good in every session. Session 5 is the only clear win from a stored system. Revisits gain only when the earlier session saved the exact function asked about. The with condition took 19 more turns at about the same cost: Token Saver's lookups and saves were cheap turns, but they did not replace enough reading.
+
+Two scanner problems showed in what was stored:
+
+1. The overview summary was "[Website](https://nvgt.dev)". The fix for run 10 dropped the readme's title line, which exposed the link line under it. Before that fix, the whole paragraph was skipped as a heading.
+2. The docs list included license.md and a third-party license file, and stopped at 12 files from doc/src, the published manual, rather than the planning docs.
+
+## Changes after run 11, not yet measured
+
+1. The readme summary skips markdown headings at the start of a paragraph and link-only lines. On super-nvgt it now reads "NVGT is a cross-platform audio game development engine...".
+2. The docs list leaves out license, third-party and changelog files.
+3. The live runner stops with a plain message when Windows path lengths break the project copy, and the readme says to use a short scratch folder on Windows.
+
+## Run 12: 2026-12-17, super-nvgt again, after saving before answering and function-level find
+
+The same series as run 11, after two changes: Claude is told to save before writing its answer, never after it, and find lists other functions in a system's files whose names match the search. Function tracking also now finds C++ methods defined outside their class, such as pack::open, which it had missed. One run.
+
+- Without Token Saver: 1.045 dollars, 1,311,469 tokens, 63 turns.
+- With Token Saver: 0.959 dollars, 1,473,111 tokens, 49 turns.
+
+About 8 percent cheaper, against about even in run 11. The without total moved from 0.957 to 1.045 between runs with nothing changed on that side, so single runs are still noisy. Per session, without then with:
+
+1. How sound_pool positions and cleans up sounds: 0.159 then 0.129.
+2. How to build and run the tests: 0.043 then 0.048.
+3. How compiling to an executable works: 0.135 then 0.134.
+4. Menu edge sound on a failed letter search: 0.233 then 0.275. Both made the same change, with docs and change logs. This time the with session saved a menu system.
+5. Where sound_pool updates positions: 0.085 then 0.050, answered from the stored system again.
+6. How pack files are opened and read: 0.178 then 0.114.
+7. Where the bundler picks the libraries to copy: 0.076 then 0.083. Still no gain.
+8. How the menu handles first letter navigation: 0.136 then 0.126, from the menu system saved in session 4.
+
+Every answer was complete in its final message, and the answers were equally good.
+
+Session 7 showed why function-level find did not help yet: it only works once a system is found, and a search for "bundler libraries" found no system. Systems were matched on exact words in their name and summary, and the compile system says bundling.cpp, not bundler.
+
+## Changes after run 12, not yet measured
+
+1. Systems are also matched on their file paths, and when no system matches a word exactly, on its first five letters. "bundler libraries" now finds the compile system.
+2. Function matching ignores search words that only picked the system, and lists nothing extra when every word is already in the system. "bundler libraries" now lists copy_shared_libraries first.
+3. More filler words, such as "where", "which" and "file", are left out of the search.

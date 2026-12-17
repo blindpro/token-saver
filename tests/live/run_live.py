@@ -121,6 +121,56 @@ SERIES = {
         ],
         "check": None,
     },
+    "order-up": {
+        # Order Up: a real NVGT audio game, about 8,700 lines, with its docs in a docs
+        # folder and no CLAUDE.md. Later sessions come back to topics earlier ones learned.
+        # No check: its full logic test takes over seven minutes. Set ORDER_UP_DIR to
+        # the game's folder to run it.
+        "source": os.environ.get("ORDER_UP_DIR", ""),
+        "game": "order_up",
+        "ignore": ["*.exe", "*.dll", "*.zip", "*.ogg", "*.wav", "*.mp3", "*.log", ".git", ".claude",
+                   "sounds", "voices", "release", "tmp_dump"],
+        "prompts": [
+            "How does serving a customer work: what happens when Enter is pressed, and how are "
+            "payment and tips worked out? Name the main files and functions briefly.",
+            "How do I compile the game and run its tests? Answer briefly.",
+            "Make customers wait 10 percent longer before walking out, in every shift. "
+            "Keep the change small.",
+            "How is a combo detected and how much does it pay? Name the file and function.",
+            "How does the weather change what customers order? Answer briefly, naming the "
+            "files and functions involved.",
+            "Make the combo bonus pay 2 more coins. Keep the change small.",
+            "How does endless mode decide the game is over? Name the file and function.",
+            "Where are tips calculated? Name the file and function.",
+        ],
+        "check": None,
+    },
+    "super-nvgt": {
+        # A private fork of the NVGT engine: C++ with AngelScript includes, about 2,000
+        # docs pages, and a long CLAUDE.md. No check: a full build and test run is too slow.
+        # Set SUPER_NVGT_DIR to its folder to run it.
+        "source": os.environ.get("SUPER_NVGT_DIR", ""),
+        "game": "super-nvgt",
+        "ignore": [".git", "user", "windev", "*.exe", "*.dll", "*.lib", "*.obj", "*.pdb", "*.ogg",
+                   "*.zip", "obj", "libs", ".sconf_temp", ".sconsign.dblite"],
+        "prompts": [
+            "How does sound_pool position its sounds relative to the listener, and how does it "
+            "clean up finished sounds? Name the main files and functions briefly.",
+            "How do I build this project and run its tests? Answer briefly.",
+            "How does the compile command turn a script into a standalone executable? Name the "
+            "main C++ files and functions briefly.",
+            "In the menu include, when first letter navigation finds no item starting with the "
+            "pressed letter, play the edge sound. Keep the change small.",
+            "Where does sound_pool update the position of its sounds when the listener moves? "
+            "Name the file and function.",
+            "How does a pack file get opened and read, and how does sound.load find a file "
+            "inside one? Name the files and functions briefly.",
+            "Where does the bundler decide which libraries to copy next to the compiled game? "
+            "Name the file and function.",
+            "How does the menu include handle first letter navigation? Name the file and function.",
+        ],
+        "check": None,
+    },
     "arena-long": {
         "game": "arena",
         "prompts": [
@@ -158,9 +208,15 @@ def clean_env() -> dict:
 
 def prepare(game: str, dest: Path, source: str | None = None, ignore: list[str] | None = None) -> Path:
     project = dest / game
-    shutil.copytree(Path(source) if source else HERE / "games" / game, project,
-                    ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", ".token_saver",
-                                                  "local.toml", "_assets.py", "dist", *(ignore or [])))
+    try:
+        shutil.copytree(Path(source) if source else HERE / "games" / game, project,
+                        ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", ".token_saver",
+                                                      "local.toml", "_assets.py", "dist", *(ignore or [])))
+    except shutil.Error as e:
+        if os.name == "nt" and any("WinError 206" in str(x) or "WinError 3" in str(x) for x in e.args[0]):
+            sys.exit("Copying the project failed because some paths are too long for Windows. "
+                     "Use a short --workdir, such as C:\\tslive.")
+        raise
     sh(["git", "init", "-q", "-b", "main"], project)
     sh(["git", "add", "-A"], project)
     sh(["git", "-c", "user.name=live-test", "-c", "user.email=live-test@example.invalid",
@@ -188,7 +244,7 @@ def mcp_config(path: Path, project: Path, enabled: bool) -> Path:
 
 
 def run_session(claude: str, prompt: str, project: Path, config: Path, settings: Path | None,
-                model: str, budget: float) -> dict:
+                model: str, budget: float, timeout: int = 900) -> dict:
     enabled = settings is not None
     tools = BASE_TOOLS + (["mcp__token-saver"] if enabled else [])
     cmd = [claude, "-p", prompt, "--output-format", "stream-json", "--verbose", "--model", model,
@@ -201,10 +257,16 @@ def run_session(claude: str, prompt: str, project: Path, config: Path, settings:
     if enabled:
         cmd += ["--append-system-prompt", POINTER, "--settings", str(settings)]
     started = time.time()
-    proc = sh(cmd, project, env=clean_env())
+    try:
+        stdout = sh(cmd, project, env=clean_env(), timeout=timeout).stdout
+        stderr = ""
+    except subprocess.TimeoutExpired as e:
+        # Record the session as failed instead of losing the whole series.
+        stdout = e.stdout.decode("utf-8", "replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
+        stderr = f"session timed out after {timeout} seconds"
     data: dict = {}
     tools_used: list[str] = []
-    for line in proc.stdout.splitlines():
+    for line in stdout.splitlines():
         try:
             event = json.loads(line)
         except json.JSONDecodeError:
@@ -216,7 +278,7 @@ def run_session(claude: str, prompt: str, project: Path, config: Path, settings:
         elif event.get("type") == "result":
             data = event
     if not data:
-        data = {"is_error": True, "result": (proc.stdout + proc.stderr)[-2000:]}
+        data = {"is_error": True, "result": (stdout + stderr)[-2000:]}
     usage = data.get("usage") or {}
     return {
         "prompt": prompt,
@@ -237,7 +299,10 @@ def check(project: Path, spec: dict | None) -> bool | str:
     if spec is None:
         return "not checked"
     env = {**clean_env(), **spec["env"]}
-    return sh(spec["cmd"], project, env=env, timeout=300).returncode == 0
+    try:
+        return sh(spec["cmd"], project, env=env, timeout=300).returncode == 0
+    except subprocess.TimeoutExpired:
+        return "timed out"
 
 
 def dump_facts(project: Path) -> list[str]:
@@ -313,6 +378,7 @@ def main() -> None:
     ap.add_argument("--workdir", required=True, help="Scratch folder for the project copies.")
     ap.add_argument("--budget", type=float, default=1.0, help="Dollar cap per session.")
     ap.add_argument("--repeats", type=int, default=1, help="Run the whole series this many times.")
+    ap.add_argument("--timeout", type=int, default=900, help="Seconds before a session is stopped.")
     args = ap.parse_args()
     totals = {"without": [], "with": []}
     for i in range(args.repeats):
@@ -337,6 +403,8 @@ def run_series(args, repeat: int) -> dict:
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     work = Path(args.workdir) / f"live-{stamp}"
     series = SERIES[args.game]
+    if "source" in series and not series["source"]:
+        sys.exit(f"The {args.game} series needs its game folder: see the comment on it in SERIES")
     results = {"game": args.game, "model": args.model, "repeat": repeat}
 
     for cond in ("without", "with"):
@@ -346,7 +414,8 @@ def run_series(args, repeat: int) -> dict:
         settings = hook_settings(work / "hook-settings.json") if enabled else None
         sessions = []
         for prompt in series["prompts"]:
-            s = run_session(claude, prompt, project, config, settings, args.model, args.budget)
+            s = run_session(claude, prompt, project, config, settings, args.model, args.budget,
+                            args.timeout)
             if not enabled and (project / ".token_saver").exists():
                 sys.exit("Token Saver ran in the without condition: the comparison is not valid")
             s["tests_pass"] = check(project, series["check"])
